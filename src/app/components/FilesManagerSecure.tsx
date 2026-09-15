@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Plus, Trash, FolderPlus, Upload, FileText, Image as ImageIcon, Key, Edit, Search, File, AlertTriangle, HardDrive } from 'lucide-react';
+import { X, Plus, Trash, FolderPlus, Upload, FileText, Image as ImageIcon, Key, Edit, Search, File, AlertTriangle, HardDrive, ArrowUp, ArrowDown } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
 import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 import { PdfJsViewer } from './PdfJsViewer';
@@ -60,6 +60,8 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'date' | 'name'>('date');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
   // New file form
   const [newFileName, setNewFileName] = useState('');
@@ -323,6 +325,12 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
       file.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       file.description.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
+  }).sort((a, b) => {
+    const comparison = sortBy === 'name'
+      ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+      : (new Date(a.uploadDate).getTime() || 0) - (new Date(b.uploadDate).getTime() || 0);
+
+    return sortDirection === 'asc' ? comparison : -comparison;
   });
 
   const totalStorage = getTotalStorage();
@@ -463,6 +471,26 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
               <Plus className="w-4 h-4" />
               Category
             </button>
+            <label className="ml-auto flex items-center gap-2 text-sm text-gray-600">
+              <span>Sort</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'date' | 'name')}
+                className="px-2 py-1.5 border border-gray-200 rounded-lg bg-white text-gray-700"
+                aria-label="Sort files by"
+              >
+                <option value="date">Date</option>
+                <option value="name">Name</option>
+              </select>
+              <button
+                onClick={() => setSortDirection(current => current === 'asc' ? 'desc' : 'asc')}
+                className="p-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-100"
+                title={sortDirection === 'asc' ? 'Sort descending' : 'Sort ascending'}
+                aria-label={sortDirection === 'asc' ? 'Sort descending' : 'Sort ascending'}
+              >
+                {sortDirection === 'asc' ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />}
+              </button>
+            </label>
           </div>
 
           {/* Add category form */}
