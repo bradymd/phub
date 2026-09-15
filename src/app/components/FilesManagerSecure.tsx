@@ -3,7 +3,7 @@ import { X, Plus, Trash, FolderPlus, Upload, FileText, Image as ImageIcon, Key, 
 import { useStorage } from '../../contexts/StorageContext';
 import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 import { PdfJsViewer } from './PdfJsViewer';
-import { formatDate } from '../../utils/locale';
+import { formatDateTime } from '../../utils/locale';
 
 interface StoredFile {
   id: string;
@@ -192,7 +192,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
         name: newFileName || selectedFile.name,
         description: newFileDescription,
         category: newFileCategory,
-        uploadDate: formatDate(new Date()),
+        uploadDate: new Date().toISOString(),
         size: selectedFile.size,
         fileType: selectedFile.type,
         fileData,
@@ -297,13 +297,24 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
     if (fileType === 'application/pdf') {
       return <div className="p-2 rounded-lg bg-red-100"><FileText className="w-6 h-6 text-red-700" /></div>;
     }
+    if (fileType.startsWith('text/') || ['application/json', 'application/xml'].includes(fileType)) {
+      return <div className="p-2 rounded-lg bg-blue-100"><FileText className="w-6 h-6 text-blue-700" /></div>;
+    }
     return <div className="p-2 rounded-lg bg-slate-200"><File className="w-6 h-6 text-slate-700" /></div>;
   };
 
+  const formatUploadDate = (uploadDate: string): string => {
+    const parsedDate = new Date(uploadDate);
+    return Number.isNaN(parsedDate.getTime()) ? uploadDate : formatDateTime(parsedDate);
+  };
+
   const getFileCardTone = (fileType: string): string => {
-    if (fileType.startsWith('image/')) return 'bg-gradient-to-br from-purple-50 to-white border-purple-200';
-    if (fileType === 'application/pdf') return 'bg-gradient-to-br from-red-50 to-white border-red-200';
-    return 'bg-gradient-to-br from-slate-100 to-white border-slate-200';
+    if (fileType.startsWith('image/')) return 'bg-gradient-to-br from-purple-200 to-purple-50 border-purple-300';
+    if (fileType === 'application/pdf') return 'bg-gradient-to-br from-red-200 to-red-50 border-red-300';
+    if (fileType.startsWith('text/') || ['application/json', 'application/xml'].includes(fileType)) {
+      return 'bg-gradient-to-br from-blue-200 to-blue-50 border-blue-300';
+    }
+    return 'bg-gradient-to-br from-slate-200 to-slate-50 border-slate-300';
   };
 
   const filteredFiles = files.filter(file => {
@@ -695,7 +706,9 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                     {/* Persistent file caption */}
                     <div className="absolute bottom-0 left-0 right-0 p-2 bg-white/90 border-t border-gray-200 transition-opacity group-hover:opacity-0">
                       <p className="text-gray-800 text-xs font-medium truncate" title={file.name}>{file.name}</p>
-                      <p className="text-gray-500 text-[11px]">{formatFileSize(file.size)}</p>
+                      <p className="text-gray-500 text-[11px] truncate" title={`${formatFileSize(file.size)} • ${formatUploadDate(file.uploadDate)}`}>
+                        {formatFileSize(file.size)} • {formatUploadDate(file.uploadDate)}
+                      </p>
                     </div>
 
                     {/* Overlay */}
