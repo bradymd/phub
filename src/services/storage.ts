@@ -6,6 +6,7 @@
 
 import { encrypt, decrypt } from '../utils/crypto';
 import { unwrapAndMigrate, wrapWithVersion } from './migrations';
+import { STORAGE_KEYS } from './storage-keys';
 
 // Progress callback type for bulk operations
 export type ProgressCallback = (current: number, total: number) => void;
@@ -165,22 +166,7 @@ export class LocalStorageService implements StorageService {
 
   async clearAll(): Promise<void> {
     try {
-      const keys = [
-        'virtual_street',
-        'finance_items',
-        'pensions',
-        'budget_items',
-        'documents_certificates',
-        'documents_education',
-        'documents_health',
-        'employment_records',
-        'education_records',
-        'medical_history',
-        'photos',
-        'contacts'
-      ];
-
-      for (const key of keys) {
+      for (const key of STORAGE_KEYS) {
         await this.clear(key);
       }
     } catch (err) {

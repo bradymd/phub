@@ -7,6 +7,7 @@
 import { encrypt, decrypt } from '../utils/crypto';
 import type { StorageService, ProgressCallback, StorageMutationCallback } from './storage';
 import { unwrapAndMigrate, wrapWithVersion } from './migrations';
+import { STORAGE_KEYS } from './storage-keys';
 
 // Electron API type definition
 // window.electronAPI type lives in src/types/electron-api.d.ts
@@ -210,22 +211,7 @@ export class ElectronStorageService implements StorageService {
 
   async clearAll(): Promise<void> {
     try {
-      const keys = [
-        'virtual_street',
-        'finance_items',
-        'pensions',
-        'budget_items',
-        'documents_certificates',
-        'documents_education',
-        'documents_health',
-        'employment_records',
-        'education_records',
-        'medical_history',
-        'photos',
-        'contacts'
-      ];
-
-      for (const key of keys) {
+      for (const key of STORAGE_KEYS) {
         await this.clear(key);
       }
     } catch (err) {

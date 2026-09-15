@@ -27,7 +27,7 @@ interface StorageContextType {
   masterKeyString: string;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   dataVersion: number;
-  notifyDataChange: () => void;
+  notifyDataChange: (options?: { trackForBackup?: boolean }) => void;
 }
 
 const StorageContext = createContext<StorageContextType | null>(null);
@@ -67,8 +67,10 @@ export function StorageProvider({ masterPassword, children }: StorageProviderPro
   }, []);
 
   // Call this after updating data to trigger reminder refresh
-  const notifyDataChange = useCallback(() => {
+  const notifyDataChange = useCallback((options: { trackForBackup?: boolean } = {}) => {
     setDataVersion(v => v + 1);
+    if (options.trackForBackup === false) return;
+
     changesSinceBackupRef.current += 1;
     localStorage.setItem('changes_since_backup', String(changesSinceBackupRef.current));
     if (changesSinceBackupRef.current >= AUTO_BACKUP_CHANGE_THRESHOLD) {
@@ -104,7 +106,7 @@ export function StorageProvider({ masterPassword, children }: StorageProviderPro
 
         // Create storage services with master key
         setStorage(createStorageService(keyString, () => notifyDataChange()));
-        setDocumentService(createDocumentService(keyString, () => notifyDataChange()));
+        setDocumentService(createDocumentService(keyString, () => notifyDataChange({ trackForBackup: false })));
         setIsInitialized(true);
 
         // Auto-backup on startup (non-blocking)
@@ -222,7 +224,10 @@ export function useChangePassword() {
 }
 
 // Custom hook to get data version and notify function for triggering reminder refresh
-export function useDataVersion(): { dataVersion: number; notifyDataChange: () => void } {
+export function useDataVersion(): {
+  dataVersion: number;
+  notifyDataChange: (options?: { trackForBackup?: boolean }) => void;
+} {
   const context = useContext(StorageContext);
 
   if (!context) {

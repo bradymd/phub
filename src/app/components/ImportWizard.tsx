@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { showOpenDialog, readTextFile } from '../../utils/file-system';
 import { createStorageService } from '../../services/storage';
+import { LEGACY_IMPORT_KEY_ALIASES, STORAGE_KEYS } from '../../services/storage-keys';
 
 interface ImportWizardProps {
   masterPassword: string;
@@ -53,55 +54,44 @@ export const ImportWizard: React.FC<ImportWizardProps> = ({ masterPassword, onIm
       const data = backupData.data;
       const storage = createStorageService(masterPassword);
 
-      // Data keys to import
-      const dataKeys = [
-        'virtual_street_encrypted',
-        'contacts_encrypted',
-        'employment_records_encrypted',
-        'finance_items_encrypted',
-        'pensions_encrypted',
-        'budget_items_encrypted',
-        'medical_history_encrypted',
-        'education_records_encrypted',
-        'documents_certificates_encrypted',
-        'certificates_encrypted',
-        'photos_encrypted'
-      ];
+      const importEntries = [
+        ...STORAGE_KEYS.map(key => ({ encryptedKey: `${key}_encrypted`, storageKey: key })),
+        ...Object.entries(LEGACY_IMPORT_KEY_ALIASES).map(([legacyKey, storageKey]) => ({
+          encryptedKey: `${legacyKey}_encrypted`,
+          storageKey,
+        })),
+      ].filter(({ encryptedKey, storageKey }, index, entries) =>
+        data[encryptedKey] &&
+        entries.findIndex(entry => data[entry.encryptedKey] && entry.storageKey === storageKey) === index
+      );
 
-      const totalKeys = dataKeys.filter(key => data[key]).length;
+      const totalKeys = importEntries.length;
       let completed = 0;
 
       const errors: string[] = [];
 
-      for (const key of dataKeys) {
-        if (data[key]) {
-          const keyName = key.replace('_encrypted', '');
-          setProgress({ current: keyName, total: totalKeys, completed });
+      for (const { encryptedKey, storageKey } of importEntries) {
+        setProgress({ current: storageKey, total: totalKeys, completed });
 
-          try {
-            // Parse the encrypted data
-            const encryptedData = JSON.parse(data[key]);
+        try {
+          // Parse the encrypted data
+          const encryptedData = JSON.parse(data[encryptedKey]);
 
-            // Import into storage - the storage service will handle decryption and re-encryption
-            // For now, we'll write the encrypted data directly
-            const storageKey = keyName.replace(/_/g, '_');
+          // Decrypt the data from browser storage
+          const { decrypt } = await import('../../utils/crypto');
+          const decryptedJson = await decrypt(encryptedData, masterPassword);
+          const items = JSON.parse(decryptedJson);
 
-            // Decrypt the data from browser storage
-            const { decrypt } = await import('../../utils/crypto');
-            const decryptedJson = await decrypt(encryptedData, masterPassword);
-            const items = JSON.parse(decryptedJson);
+          // Save to desktop storage (will re-encrypt with same password)
+          await storage.save(storageKey, items);
 
-            // Save to desktop storage (will re-encrypt with same password)
-            await storage.save(storageKey, items);
-
-            completed++;
-            setProgress({ current: keyName, total: totalKeys, completed });
-          } catch (err) {
-            const errorMsg = `Failed to import ${keyName}: ${err instanceof Error ? err.message : String(err)}`;
-            console.error(errorMsg, err);
-            errors.push(errorMsg);
-            // Continue with other keys even if one fails
-          }
+          completed++;
+          setProgress({ current: storageKey, total: totalKeys, completed });
+        } catch (err) {
+          const errorMsg = `Failed to import ${storageKey}: ${err instanceof Error ? err.message : String(err)}`;
+          console.error(errorMsg, err);
+          errors.push(errorMsg);
+          // Continue with other keys even if one fails
         }
       }
 

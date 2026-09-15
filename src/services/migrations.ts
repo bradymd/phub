@@ -1,3 +1,5 @@
+import { STORAGE_KEYS } from './storage-keys';
+
 /**
  * Data Migration System
  *
@@ -7,25 +9,7 @@
 
 // Current schema versions for each data type
 export const SCHEMA_VERSIONS: Record<string, number> = {
-  contacts: 1,
-  finance_items: 1,
-  vehicles: 1,
-  properties: 1,
-  medical_history: 1,
-  medical_profile: 1,
-  dental_records: 1,
-  pets: 1,
-  budget_items: 1,
-  pension_items: 1,
-  certificates: 1,
-  education: 1,
-  employment: 1,
-  panel_usage: 1,
-  kakeibo_entries: 1,
-  kakeibo_goals: 1,
-  virtual_street: 1,
-  user_files: 1,
-  file_categories: 1,
+  ...Object.fromEntries(STORAGE_KEYS.map(key => [key, 1])),
 };
 
 // Type for migration function
@@ -62,25 +46,7 @@ const migrations: Record<string, Migration[]> = {
   //   }
   // ],
 
-  contacts: [],
-  finance_items: [],
-  vehicles: [],
-  properties: [],
-  medical_history: [],
-  medical_profile: [],
-  dental_records: [],
-  pets: [],
-  budget_items: [],
-  pension_items: [],
-  certificates: [],
-  education: [],
-  employment: [],
-  panel_usage: [],
-  kakeibo_entries: [],
-  kakeibo_goals: [],
-  virtual_street: [],
-  user_files: [],
-  file_categories: [],
+  ...Object.fromEntries(STORAGE_KEYS.map(key => [key, []])),
 };
 
 /**

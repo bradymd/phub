@@ -2,6 +2,7 @@ import { webcrypto } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decrypt, encrypt } from '../utils/crypto';
 import { LocalStorageService } from './storage';
+import { STORAGE_KEYS } from './storage-keys';
 
 function createLocalStorageMock() {
   const store = new Map<string, string>();
@@ -80,5 +81,15 @@ describe('LocalStorageService', () => {
     await storage.clear('contacts');
 
     expect(mutations).toEqual(['contacts', 'contacts', 'contacts', 'contacts']);
+  });
+
+  it('clears every canonical storage key', async () => {
+    const storage = new LocalStorageService(masterKey);
+
+    await storage.clearAll();
+
+    for (const key of STORAGE_KEYS) {
+      expect(localStorage.removeItem).toHaveBeenCalledWith(`${key}_encrypted`);
+    }
   });
 });
