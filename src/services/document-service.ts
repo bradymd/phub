@@ -24,12 +24,20 @@ export interface DocumentReference {
 }
 
 export type DocumentCategory = 'medical' | 'education' | 'certificates' | 'pets' | 'dental' | 'holiday_plans';
+export type DocumentMutationCallback = (category: DocumentCategory, encryptedPath: string) => void;
 
 export class DocumentService {
   private documentsBaseDir = 'PersonalHub/documents';
 
-  constructor(private masterPassword: string) {
+  constructor(
+    private masterPassword: string,
+    private onMutation?: DocumentMutationCallback
+  ) {
     this.ensureDocumentDirectories();
+  }
+
+  private notifyMutation(category: DocumentCategory, encryptedPath: string): void {
+    this.onMutation?.(category, encryptedPath);
   }
 
   // Ensure all document directories exist
@@ -249,6 +257,7 @@ export class DocumentService {
       };
 
       console.log(`Saved document: ${filename} (${(size / 1024).toFixed(1)} KB) -> ${encryptedFilename}${thumbnailPath ? ' + thumbnail' : ''}`);
+      this.notifyMutation(category, encryptedFilename);
 
       return docRef;
     } catch (err) {
@@ -339,6 +348,7 @@ export class DocumentService {
     }
 
     console.log(`Regenerated thumbnail for ${docRef.filename} -> ${thumbFilename}`);
+    this.notifyMutation(category, thumbFilename);
     return { ...docRef, thumbnailPath: thumbFilename };
   }
 
@@ -380,6 +390,7 @@ export class DocumentService {
         }
       }
       console.log(`Deleted document: ${docRef.filename}`);
+      this.notifyMutation(category, docRef.encryptedPath);
     } catch (err) {
       console.error(`Failed to delete document ${docRef.filename}:`, err);
       throw new Error(`Failed to delete document: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -407,6 +418,7 @@ export class DocumentService {
       }
 
       console.log(`Re-imported document to: ${filePath}`);
+      this.notifyMutation(category, encryptedPath);
     } catch (err) {
       console.error(`Failed to re-import document:`, err);
       throw new Error(`Failed to re-import document: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -472,6 +484,9 @@ export class DocumentService {
 }
 
 // Factory function for creating document service
-export function createDocumentService(masterPassword: string): DocumentService {
-  return new DocumentService(masterPassword);
+export function createDocumentService(
+  masterPassword: string,
+  onMutation?: DocumentMutationCallback
+): DocumentService {
+  return new DocumentService(masterPassword, onMutation);
 }

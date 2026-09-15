@@ -85,6 +85,42 @@ function safeJoin(baseDir, relativePath) {
   return target;
 }
 
+async function atomicWriteFile(targetPath, content, encoding) {
+  const dir = path.dirname(targetPath);
+  await fs.mkdir(dir, { recursive: true });
+  const tempPath = path.join(
+    dir,
+    `.${path.basename(targetPath)}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`
+  );
+
+  try {
+    await fs.writeFile(tempPath, content, encoding);
+    await fs.rename(tempPath, targetPath);
+  } catch (err) {
+    try {
+      await fs.unlink(tempPath);
+    } catch {}
+    throw err;
+  }
+}
+
+const selectedReadPaths = new Set();
+const selectedWritePaths = new Set();
+
+function rememberSelectedPath(filePath, grantSet) {
+  if (filePath) {
+    grantSet.add(path.resolve(filePath));
+  }
+}
+
+function assertSelectedPath(filePath, grantSet) {
+  const resolved = path.resolve(filePath || '');
+  if (!grantSet.has(resolved)) {
+    throw new Error('File path was not selected in this session');
+  }
+  return resolved;
+}
+
 // Create main window
 function createWindow() {
   // Try to use the icon - use absolute path for better debugging
@@ -469,7 +505,7 @@ ipcMain.handle('fs:readTextFile', async (event, filePath) => {
 ipcMain.handle('fs:writeTextFile', async (event, filePath, content) => {
   try {
     const fullPath = safeJoin(dataDir, filePath);
-    await fs.writeFile(fullPath, content, 'utf-8');
+    await atomicWriteFile(fullPath, content, 'utf-8');
     return { success: true };
   } catch (err) {
     console.error('Failed to write file:', err);
@@ -503,6 +539,7 @@ ipcMain.handle('dialog:save', async (event, options) => {
       return { canceled: true };
     }
 
+    rememberSelectedPath(result.filePath, selectedWritePaths);
     return { filePath: result.filePath };
   } catch (err) {
     console.error('Save dialog failed:', err);
@@ -523,6 +560,10 @@ ipcMain.handle('dialog:open', async (event, options) => {
       return { canceled: true };
     }
 
+    for (const selectedPath of result.filePaths) {
+      rememberSelectedPath(selectedPath, selectedReadPaths);
+    }
+
     // Return single file path or array based on multiple flag
     if (options.multiple) {
       return { filePaths: result.filePaths };
@@ -535,10 +576,11 @@ ipcMain.handle('dialog:open', async (event, options) => {
   }
 });
 
-// Read text file (absolute path, not relative to data dir)
-ipcMain.handle('fs:readTextFileAbsolute', async (event, filePath) => {
+// Read a text file that the user selected through this session's open dialog.
+ipcMain.handle('fs:readSelectedTextFile', async (event, filePath) => {
   try {
-    const content = await fs.readFile(filePath, 'utf-8');
+    const selectedPath = assertSelectedPath(filePath, selectedReadPaths);
+    const content = await fs.readFile(selectedPath, 'utf-8');
     return { success: true, content };
   } catch (err) {
     console.error('Failed to read file:', err);
@@ -546,10 +588,11 @@ ipcMain.handle('fs:readTextFileAbsolute', async (event, filePath) => {
   }
 });
 
-// Write text file (absolute path, not relative to data dir)
-ipcMain.handle('fs:writeTextFileAbsolute', async (event, filePath, content) => {
+// Write a text file that the user selected through this session's save dialog.
+ipcMain.handle('fs:writeSelectedTextFile', async (event, filePath, content) => {
   try {
-    await fs.writeFile(filePath, content, 'utf-8');
+    const selectedPath = assertSelectedPath(filePath, selectedWritePaths);
+    await atomicWriteFile(selectedPath, content, 'utf-8');
     return { success: true };
   } catch (err) {
     console.error('Failed to write file:', err);
@@ -598,7 +641,7 @@ ipcMain.handle('docs:readTextFile', async (event, relativePath) => {
 ipcMain.handle('docs:writeTextFile', async (event, relativePath, content) => {
   try {
     const fullPath = safeJoin(documentsDir, relativePath);
-    await fs.writeFile(fullPath, content, 'utf-8');
+    await atomicWriteFile(fullPath, content, 'utf-8');
     return { success: true };
   } catch (err) {
     console.error('Failed to write document:', err);
@@ -611,7 +654,7 @@ ipcMain.handle('docs:writeBinaryFile', async (event, relativePath, base64Data) =
   try {
     const fullPath = safeJoin(documentsDir, relativePath);
     const buffer = Buffer.from(base64Data, 'base64');
-    await fs.writeFile(fullPath, buffer);
+    await atomicWriteFile(fullPath, buffer);
     return { success: true, path: fullPath };
   } catch (err) {
     console.error('Failed to write binary file:', err);
@@ -634,7 +677,9 @@ ipcMain.handle('docs:remove', async (event, relativePath) => {
 // Open file or URL with system default application
 ipcMain.handle('shell:openPath', async (event, filePath) => {
   try {
-    const result = await shell.openPath(filePath);
+    const tempDir = path.join(documentsDir, 'PersonalHub', 'temp');
+    const fullPath = safeJoin(tempDir, path.relative(tempDir, path.resolve(filePath || '')));
+    const result = await shell.openPath(fullPath);
     if (result) {
       // If result is non-empty string, it's an error message
       return { success: false, error: result };
@@ -672,11 +717,7 @@ ipcMain.handle('masterKey:read', async () => {
 // Write wrapped master key
 ipcMain.handle('masterKey:write', async (event, content) => {
   try {
-    // Ensure parent directory exists
-    const dir = path.dirname(masterKeyFile);
-    await fs.mkdir(dir, { recursive: true });
-
-    await fs.writeFile(masterKeyFile, content, 'utf-8');
+    await atomicWriteFile(masterKeyFile, content, 'utf-8');
     return { success: true };
   } catch (err) {
     console.error('Failed to write master key:', err);
@@ -770,6 +811,8 @@ async function collectFiles(baseDir, subDir = '') {
 // Create ZIP backup
 ipcMain.handle('backup:create', async (event, outputPath) => {
   try {
+    const selectedOutputPath = assertSelectedPath(outputPath, selectedWritePaths);
+
     // Collect all files to backup
     const dataFiles = await collectFiles(dataDir);
     const documentFiles = await collectFiles(docsDir);
@@ -791,7 +834,7 @@ ipcMain.handle('backup:create', async (event, outputPath) => {
     };
 
     // Create ZIP archive
-    const output = fsSync.createWriteStream(outputPath);
+    const output = fsSync.createWriteStream(selectedOutputPath);
     const archive = archiver('zip', { zlib: { level: 1 } }); // Low compression - data is already encrypted (random bytes)
 
     const archivePromise = new Promise((resolve, reject) => {
@@ -833,7 +876,8 @@ ipcMain.handle('backup:create', async (event, outputPath) => {
 // Read backup ZIP and compare with disk state
 ipcMain.handle('backup:reconcile', async (event, backupPath) => {
   try {
-    const zipEntries = await readZipEntries(backupPath);
+    const selectedBackupPath = assertSelectedPath(backupPath, selectedReadPaths);
+    const zipEntries = await readZipEntries(selectedBackupPath);
 
     // Parse manifest from ZIP
     const manifestEntry = zipEntries.find(e => e.fileName === 'manifest.json');
@@ -841,7 +885,7 @@ ipcMain.handle('backup:reconcile', async (event, backupPath) => {
       return { success: false, error: 'Backup file is missing manifest.json' };
     }
 
-    const manifestContent = await extractZipEntry(backupPath, 'manifest.json');
+    const manifestContent = await extractZipEntry(selectedBackupPath, 'manifest.json');
     const manifest = JSON.parse(manifestContent.toString('utf-8'));
 
     // Build reconciliation report
@@ -849,14 +893,14 @@ ipcMain.handle('backup:reconcile', async (event, backupPath) => {
 
     // Check data files
     for (const backupFile of manifest.dataFiles) {
-      const diskPath = path.join(dataDir, backupFile.path);
+      const diskPath = safeJoin(dataDir, backupFile.path);
       const entry = await compareWithDisk(backupFile, diskPath, `data/${backupFile.path}`);
       entries.push(entry);
     }
 
     // Check document files
     for (const backupFile of manifest.documentFiles) {
-      const diskPath = path.join(docsDir, backupFile.path);
+      const diskPath = safeJoin(docsDir, backupFile.path);
       const entry = await compareWithDisk(backupFile, diskPath, `documents/${backupFile.path}`);
       entries.push(entry);
     }
@@ -911,7 +955,8 @@ ipcMain.handle('backup:reconcile', async (event, backupPath) => {
 // Restore files from backup ZIP
 ipcMain.handle('backup:restore', async (event, backupPath, filesToRestore) => {
   try {
-    const zipEntries = await readZipEntries(backupPath);
+    const selectedBackupPath = assertSelectedPath(backupPath, selectedReadPaths);
+    const zipEntries = await readZipEntries(selectedBackupPath);
     let restoredCount = 0;
     const errors = [];
 
@@ -928,26 +973,22 @@ ipcMain.handle('backup:restore', async (event, backupPath, filesToRestore) => {
 
     for (const entry of entriesToRestore) {
       try {
-        const content = await extractZipEntry(backupPath, entry.fileName);
+        const content = await extractZipEntry(selectedBackupPath, entry.fileName);
 
         let targetPath;
         if (entry.fileName === '.master.key') {
           targetPath = masterKeyFile;
         } else if (entry.fileName.startsWith('data/')) {
           const relPath = entry.fileName.slice(5); // Remove 'data/' prefix
-          targetPath = path.join(dataDir, relPath);
+          targetPath = safeJoin(dataDir, relPath);
         } else if (entry.fileName.startsWith('documents/')) {
           const relPath = entry.fileName.slice(10); // Remove 'documents/' prefix
-          targetPath = path.join(docsDir, relPath);
+          targetPath = safeJoin(docsDir, relPath);
         } else {
           continue; // Skip unknown entries
         }
 
-        // Ensure parent directory exists
-        await fs.mkdir(path.dirname(targetPath), { recursive: true });
-
-        // Write file
-        await fs.writeFile(targetPath, content);
+        await atomicWriteFile(targetPath, content);
         restoredCount++;
       } catch (err) {
         errors.push(`Failed to restore ${entry.fileName}: ${err.message}`);
@@ -966,7 +1007,8 @@ ipcMain.handle('backup:importLegacy', async (event, backupFilePath, masterKey) =
   try {
     const crypto = require('crypto');
     const { subtle } = crypto.webcrypto;
-    const content = await fs.readFile(backupFilePath, 'utf-8');
+    const selectedBackupPath = assertSelectedPath(backupFilePath, selectedReadPaths);
+    const content = await fs.readFile(selectedBackupPath, 'utf-8');
 
     // Decode master key from base64
     const keyBytes = Buffer.from(masterKey, 'base64');
@@ -995,8 +1037,9 @@ ipcMain.handle('backup:importLegacy', async (event, backupFilePath, masterKey) =
       return { success: false, error: 'Invalid legacy backup format' };
     }
 
-    // Write each key's data as encrypted JSON to data dir
-    // Format must match ElectronStorageService: base64([salt(16) | iv(12) | ciphertext])
+    // Write each key's data as encrypted JSON to data dir.
+    // Format must match ElectronStorageService: JSON string containing
+    // base64([salt(16) | iv(12) | AES-GCM ciphertext]).
     let totalRecords = 0;
     const keys = Object.keys(backupData.data);
 
@@ -1010,11 +1053,9 @@ ipcMain.handle('backup:importLegacy', async (event, backupFilePath, masterKey) =
         const newSalt = crypto.randomBytes(16);
         const newIv = crypto.randomBytes(12);
 
-        // Derive encryption key from master key + new salt
-        const encKeyMaterial = await subtle.importKey('raw', keyBytes, 'PBKDF2', false, ['deriveKey']);
-        const encKey = await subtle.deriveKey(
-          { name: 'PBKDF2', salt: newSalt, iterations: 10000, hash: 'SHA-256' },
-          encKeyMaterial,
+        const encKey = await subtle.importKey(
+          'raw',
+          keyBytes,
           { name: 'AES-GCM', length: 256 },
           false,
           ['encrypt']
@@ -1029,8 +1070,8 @@ ipcMain.handle('backup:importLegacy', async (event, backupFilePath, masterKey) =
 
         // Combine: salt + iv + ciphertext -> base64
         const combined = Buffer.concat([newSalt, newIv, Buffer.from(encryptedData)]);
-        const outputPath = path.join(dataDir, `${key}.encrypted.json`);
-        await fs.writeFile(outputPath, combined.toString('base64'), 'utf-8');
+        const outputPath = safeJoin(dataDir, `${key}.encrypted.json`);
+        await atomicWriteFile(outputPath, JSON.stringify(combined.toString('base64')), 'utf-8');
 
         totalRecords += items.length;
       }
@@ -1060,6 +1101,7 @@ ipcMain.handle('backup:listAutoBackups', async () => {
     for (const entry of entries) {
       if (entry.isFile() && entry.name.endsWith('.phub')) {
         const fullPath = path.join(autoBackupDir, entry.name);
+        rememberSelectedPath(fullPath, selectedReadPaths);
         const stat = await fs.stat(fullPath);
         backups.push({
           filename: entry.name,
@@ -1133,6 +1175,7 @@ ipcMain.handle('backup:createAutoBackup', async () => {
     await archive.finalize();
     await archivePromise;
 
+    rememberSelectedPath(outputPath, selectedReadPaths);
     return { success: true, manifest, path: outputPath };
   } catch (err) {
     console.error('Auto-backup failed:', err);

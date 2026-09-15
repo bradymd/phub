@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Home, Calendar, Edit2, FileText, Search, Eye, EyeOff, Grid3x3, List, Download, AlertCircle, Phone, Shield, Wrench, Upload, Globe, Zap, Droplets, Wifi, Building2, CheckCircle, ChevronDown, ChevronUp, Printer } from 'lucide-react';
-import { useStorage, useDocumentService, useDataVersion } from '../../contexts/StorageContext';
+import { useStorage, useDocumentService } from '../../contexts/StorageContext';
 import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { printRecord, formatDate, formatCurrency } from '../../utils/print';
@@ -262,7 +262,6 @@ const isOldPast = (dateStr: string): boolean => {
 export function PropertyManagerSecure({ onClose }: PropertyManagerSecureProps) {
   const storage = useStorage();
   const documentService = useDocumentService();
-  const { notifyDataChange } = useDataVersion();
   const [properties, setProperties] = useState<Property[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingProperty, setEditingProperty] = useState<Property | null>(null);
@@ -340,7 +339,6 @@ export function PropertyManagerSecure({ onClose }: PropertyManagerSecureProps) {
       };
       await storage.add('properties', property);
       setProperties([...properties, property]);
-      notifyDataChange();
       setNewProperty(emptyProperty);
       setShowAddForm(false);
     } catch (err) {
@@ -356,7 +354,6 @@ export function PropertyManagerSecure({ onClose }: PropertyManagerSecureProps) {
       setError('');
       await storage.update('properties', editingProperty.id, editingProperty);
       setProperties(properties.map(p => p.id === editingProperty.id ? editingProperty : p));
-      notifyDataChange();
       setEditingProperty(null);
     } catch (err) {
       setError('Failed to update property');
@@ -387,7 +384,6 @@ export function PropertyManagerSecure({ onClose }: PropertyManagerSecureProps) {
       }
       await storage.delete('properties', id);
       setProperties(properties.filter(p => p.id !== id));
-      notifyDataChange();
       setEditingProperty(null);
       setViewingDetails(null);
     } catch (err) {
@@ -433,7 +429,6 @@ export function PropertyManagerSecure({ onClose }: PropertyManagerSecureProps) {
         };
         await storage.update('properties', propertyId, updatedProperty);
         setProperties(properties.map(p => p.id === propertyId ? updatedProperty : p));
-        notifyDataChange();
         setViewingDetails(updatedProperty);
         setEditingProperty(null);
         setEditingMaintenanceItem(null);
@@ -489,7 +484,6 @@ export function PropertyManagerSecure({ onClose }: PropertyManagerSecureProps) {
     try {
       await storage.update('properties', propertyId, updatedProperty);
       setProperties(properties.map(p => p.id === propertyId ? updatedProperty : p));
-      notifyDataChange();
       setViewingDetails(prev => prev && prev.id === propertyId ? updatedProperty : prev);
       setEditingProperty(prev => prev && prev.id === propertyId
         ? { ...prev, maintenanceItems: prev.maintenanceItems.map(m => m.id === updatedItem.id ? updatedItem : m) }
@@ -741,7 +735,6 @@ export function PropertyManagerSecure({ onClose }: PropertyManagerSecureProps) {
         };
         await storage.update('properties', propertyId, updatedProperty);
         setProperties(properties.map(p => p.id === propertyId ? updatedProperty : p));
-        notifyDataChange();
         setViewingDetails(updatedProperty);
         setEditingProperty(null);
         setEditingMaintenanceHistory(null);

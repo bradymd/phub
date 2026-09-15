@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Smile, Calendar, Edit2, FileText, Search, AlertCircle, Upload, Eye, EyeOff, Download, User, Building, Phone, MapPin, Printer, Grid3x3, List, CheckCircle } from 'lucide-react';
-import { useStorage, useDocumentService, useDataVersion } from '../../contexts/StorageContext';
+import { useStorage, useDocumentService } from '../../contexts/StorageContext';
 import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { formatDateUK, isPastDate, isDueSoon } from '../../utils/dates';
@@ -624,7 +624,6 @@ function ViewModal({ record, onClose, onEdit, onPrint, onViewDocument, onMarkCom
 export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
   const storage = useStorage();
   const documentService = useDocumentService();
-  const { notifyDataChange } = useDataVersion();
   const [records, setRecords] = useState<DentalRecord[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingRecord, setEditingRecord] = useState<DentalRecord | null>(null);
@@ -707,7 +706,6 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
 
       await storage.add('dental_records', record);
       await loadRecords();
-      notifyDataChange();
       setNewRecord({ ...emptyRecord });
       setShowAddForm(false);
     } catch (err) {
@@ -725,7 +723,6 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
       setError('');
       await storage.update('dental_records', editingRecord.id, editingRecord);
       await loadRecords();
-      notifyDataChange();
       setEditingRecord(null);
     } catch (err) {
       setError('Failed to update record');
@@ -743,7 +740,6 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
       }
       await storage.delete('dental_records', id);
       await loadRecords();
-      notifyDataChange();
       if (expandedRecord === id) setExpandedRecord(null);
     } catch (err) {
       setError('Failed to delete record');
@@ -757,7 +753,6 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
       if (!record) return;
       await storage.update('dental_records', id, { ...record, nextAppointmentDate: '', nextAppointmentTime: '' });
       await loadRecords();
-      notifyDataChange();
     } catch (err) {
       setError('Failed to mark appointment complete');
     }

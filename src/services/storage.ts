@@ -5,6 +5,7 @@
  */
 
 import { encrypt, decrypt } from '../utils/crypto';
+import { unwrapAndMigrate, wrapWithVersion } from './migrations';
 
 // Progress callback type for bulk operations
 export type ProgressCallback = (current: number, total: number) => void;
@@ -21,11 +22,20 @@ export interface StorageService {
   clearAll(): Promise<void>;
 }
 
+export type StorageMutationCallback = (key: string) => void;
+
 // LocalStorage implementation
 // Used as fallback when running in browser (development/testing)
-// Production desktop app uses TauriStorageService
+// Production desktop app uses ElectronStorageService
 export class LocalStorageService implements StorageService {
-  constructor(private masterPassword: string) {}
+  constructor(
+    private masterPassword: string,
+    private onMutation?: StorageMutationCallback
+  ) {}
+
+  private notifyMutation(key: string): void {
+    this.onMutation?.(key);
+  }
 
   async get<T>(key: string): Promise<T[]> {
     try {
@@ -40,12 +50,13 @@ export class LocalStorageService implements StorageService {
         try {
           const decryptedJson = await decrypt(encryptedData, this.masterPassword);
           const parsed = JSON.parse(decryptedJson);
+          const data = unwrapAndMigrate<T>(key, parsed);
 
           // Ensure we always return an array
-          if (Array.isArray(parsed)) {
-            return parsed;
+          if (Array.isArray(data)) {
+            return data;
           } else {
-            console.error(`Blob for ${key} is not an array:`, typeof parsed);
+            console.error(`Blob for ${key} is not an array:`, typeof data);
             return [];
           }
         } catch (err) {
@@ -66,7 +77,7 @@ export class LocalStorageService implements StorageService {
         }
       }
 
-      return decryptedItems;
+      return unwrapAndMigrate<T>(key, decryptedItems);
     } catch (err) {
       console.error(`Failed to load ${key}:`, err);
       throw new Error(`Failed to load ${key}: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -83,13 +94,14 @@ export class LocalStorageService implements StorageService {
       // This is MUCH faster than individual encryption for large datasets
       if (onProgress) onProgress(50, 100);
 
-      const allJson = JSON.stringify(items);
+      const allJson = JSON.stringify(wrapWithVersion(key, items));
       const encryptedBlob = await encrypt(allJson, this.masterPassword);
 
       if (onProgress) onProgress(75, 100);
 
       // Store as string blob wrapped in JSON
       localStorage.setItem(`${key}_encrypted`, JSON.stringify(encryptedBlob));
+      this.notifyMutation(key);
 
       if (onProgress) onProgress(100, 100);
     } catch (err) {
@@ -144,6 +156,7 @@ export class LocalStorageService implements StorageService {
   async clear(key: string): Promise<void> {
     try {
       localStorage.removeItem(`${key}_encrypted`);
+      this.notifyMutation(key);
     } catch (err) {
       console.error(`Failed to clear ${key}:`, err);
       throw new Error(`Failed to clear ${key}: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -181,17 +194,20 @@ export class LocalStorageService implements StorageService {
 import { ElectronStorageService } from './electron-storage';
 
 // Factory function - automatically detects environment and uses appropriate storage
-export function createStorageService(masterPassword: string): StorageService {
+export function createStorageService(
+  masterPassword: string,
+  onMutation?: StorageMutationCallback
+): StorageService {
   // Detect if running in Electron (desktop app)
   const isElectron = typeof window !== 'undefined' && 'electronAPI' in window;
 
   if (isElectron) {
     // Use Electron file system storage (desktop app)
     console.log('Using Electron file system storage: ~/Documents/PersonalHub/');
-    return new ElectronStorageService(masterPassword);
+    return new ElectronStorageService(masterPassword, onMutation);
   }
 
   // Use localStorage (browser/development)
   console.log('Using browser localStorage');
-  return new LocalStorageService(masterPassword);
+  return new LocalStorageService(masterPassword, onMutation);
 }

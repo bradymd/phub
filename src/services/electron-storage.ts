@@ -5,14 +5,22 @@
  */
 
 import { encrypt, decrypt } from '../utils/crypto';
-import type { StorageService, ProgressCallback } from './storage';
+import type { StorageService, ProgressCallback, StorageMutationCallback } from './storage';
+import { unwrapAndMigrate, wrapWithVersion } from './migrations';
 
 // Electron API type definition
 // window.electronAPI type lives in src/types/electron-api.d.ts
 
 export class ElectronStorageService implements StorageService {
-  constructor(private masterPassword: string) {
+  constructor(
+    private masterPassword: string,
+    private onMutation?: StorageMutationCallback
+  ) {
     this.ensureDataDir();
+  }
+
+  private notifyMutation(key: string): void {
+    this.onMutation?.(key);
   }
 
   // Ensure the data directory exists
@@ -66,11 +74,12 @@ export class ElectronStorageService implements StorageService {
         try {
           const decryptedJson = await decrypt(encryptedData, this.masterPassword);
           const parsed = JSON.parse(decryptedJson);
+          const data = unwrapAndMigrate<T>(key, parsed);
 
-          if (Array.isArray(parsed)) {
-            return parsed;
+          if (Array.isArray(data)) {
+            return data;
           } else {
-            console.error(`Blob for ${key} is not an array:`, typeof parsed);
+            console.error(`Blob for ${key} is not an array:`, typeof data);
             return [];
           }
         } catch (err) {
@@ -90,7 +99,7 @@ export class ElectronStorageService implements StorageService {
         }
       }
 
-      return decryptedItems;
+      return unwrapAndMigrate<T>(key, decryptedItems);
     } catch (err) {
       console.error(`Failed to load ${key}:`, err);
       throw new Error(`Failed to load ${key}: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -112,7 +121,7 @@ export class ElectronStorageService implements StorageService {
       if (onProgress) onProgress(50, 100);
 
       // Encrypt entire array as single blob (same as Tauri version)
-      const allJson = JSON.stringify(items);
+      const allJson = JSON.stringify(wrapWithVersion(key, items));
       const encryptedBlob = await encrypt(allJson, this.masterPassword);
 
       if (onProgress) onProgress(75, 100);
@@ -124,6 +133,8 @@ export class ElectronStorageService implements StorageService {
       if (!writeResult.success) {
         throw new Error(writeResult.error || 'Failed to write file');
       }
+
+      this.notifyMutation(key);
 
       if (onProgress) onProgress(100, 100);
     } catch (err) {
@@ -189,6 +200,7 @@ export class ElectronStorageService implements StorageService {
         if (!removeResult.success) {
           throw new Error(removeResult.error || 'Failed to delete file');
         }
+        this.notifyMutation(key);
       }
     } catch (err) {
       console.error(`Failed to clear ${key}:`, err);

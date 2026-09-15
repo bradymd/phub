@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, PawPrint, Calendar, Edit2, FileText, Search, AlertCircle, Upload, Eye, EyeOff, Download, Syringe, Stethoscope, Shield, Heart, ChevronDown, ChevronUp, Printer, Grid3x3, List, CheckCircle } from 'lucide-react';
-import { useStorage, useDocumentService, useDataVersion } from '../../contexts/StorageContext';
+import { useStorage, useDocumentService } from '../../contexts/StorageContext';
 import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { formatDateUK, isPastDate, isDueSoon } from '../../utils/dates';
@@ -914,7 +914,6 @@ function VetVisitForm({ visit, onFieldChange, onSave, onCancel, onFileUpload, on
 export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
   const storage = useStorage();
   const documentService = useDocumentService();
-  const { notifyDataChange } = useDataVersion();
   const [pets, setPets] = useState<Pet[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -982,7 +981,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       const pet: Pet = { id: Date.now().toString(), ...newPet };
       await storage.add('pets', pet);
       await loadPets();
-      notifyDataChange();
       setNewPet({ ...emptyPet });
       setShowAddPet(false);
     } catch (err) {
@@ -999,7 +997,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       setError('');
       await storage.update('pets', editingPet.id, editingPet);
       await loadPets();
-      notifyDataChange();
       setEditingPet(null);
     } catch (err) {
       setError('Failed to update pet');
@@ -1022,7 +1019,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       }
       await storage.delete('pets', id);
       await loadPets();
-      notifyDataChange();
       if (selectedPetId === id) setSelectedPetId(null);
     } catch (err) {
       setError('Failed to delete pet');
@@ -1053,7 +1049,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       const updatedPet = { ...pet, vaccinations: [...pet.vaccinations, vaccination] };
       await storage.update('pets', pet.id, updatedPet);
       await loadPets();
-      notifyDataChange();
       setNewVaccination({ ...emptyVaccination });
       setShowAddVaccination(false);
     } catch (err) {
@@ -1072,7 +1067,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       );
       await storage.update('pets', pet.id, { ...pet, vaccinations: updatedVaccinations });
       await loadPets();
-      notifyDataChange();
       setEditingVaccination(null);
     } catch (err) {
       setError('Failed to update vaccination');
@@ -1088,7 +1082,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       const updatedVaccinations = pet.vaccinations.filter(v => v.id !== vaccinationId);
       await storage.update('pets', pet.id, { ...pet, vaccinations: updatedVaccinations });
       await loadPets();
-      notifyDataChange();
     } catch (err) {
       setError('Failed to delete vaccination');
     }
@@ -1118,7 +1111,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       const updatedPet = { ...pet, vetVisits: [...pet.vetVisits, visit] };
       await storage.update('pets', pet.id, updatedPet);
       await loadPets();
-      notifyDataChange();
       setNewVisit({ ...emptyVetVisit });
       setShowAddVisit(false);
     } catch (err) {
@@ -1137,7 +1129,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       );
       await storage.update('pets', pet.id, { ...pet, vetVisits: updatedVisits });
       await loadPets();
-      notifyDataChange();
       setEditingVisit(null);
     } catch (err) {
       setError('Failed to update vet visit');
@@ -1157,7 +1148,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       const updatedVisits = pet.vetVisits.filter(v => v.id !== visitId);
       await storage.update('pets', pet.id, { ...pet, vetVisits: updatedVisits });
       await loadPets();
-      notifyDataChange();
     } catch (err) {
       setError('Failed to delete vet visit');
     }
@@ -1173,7 +1163,6 @@ export function PetsManagerSecure({ onClose }: PetsManagerSecureProps) {
       );
       await storage.update('pets', pet.id, { ...pet, vetVisits: updatedVisits });
       await loadPets();
-      notifyDataChange();
     } catch (err) {
       setError('Failed to mark follow-up complete');
     }

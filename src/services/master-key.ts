@@ -5,7 +5,7 @@
  * Architecture:
  * - Master Key (DEK - Data Encryption Key): Random 256-bit key, encrypts all data
  * - KEK (Key Encryption Key): Derived from user password, encrypts Master Key
- * - Stored: Wrapped (encrypted) Master Key in ~/.PersonalHub/.master.key
+ * - Stored: Wrapped (encrypted) Master Key in ~/Documents/PersonalHub/.master.key
  *
  * Benefits:
  * - Password change only re-encrypts 32-byte Master Key, not all data

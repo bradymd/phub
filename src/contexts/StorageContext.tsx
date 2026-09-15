@@ -103,8 +103,8 @@ export function StorageProvider({ masterPassword, children }: StorageProviderPro
         setMasterKeyString(keyString);
 
         // Create storage services with master key
-        setStorage(createStorageService(keyString));
-        setDocumentService(createDocumentService(keyString));
+        setStorage(createStorageService(keyString, () => notifyDataChange()));
+        setDocumentService(createDocumentService(keyString, () => notifyDataChange()));
         setIsInitialized(true);
 
         // Auto-backup on startup (non-blocking)
@@ -116,7 +116,7 @@ export function StorageProvider({ masterPassword, children }: StorageProviderPro
     }
 
     initializeMasterKey();
-  }, [masterPassword, runAutoBackup]);
+  }, [masterPassword, notifyDataChange, runAutoBackup]);
 
   const changePassword = async (oldPassword: string, newPassword: string) => {
     // 1. Verify current password

@@ -68,7 +68,7 @@ export async function showOpenDialog(
  */
 export async function readTextFile(filePath: string): Promise<string> {
   if (isElectron && window.electronAPI) {
-    const result = await window.electronAPI.fs.readTextFileAbsolute(filePath);
+    const result = await window.electronAPI.fs.readSelectedTextFile(filePath);
     if (!result.success || !result.content) {
       throw new Error(result.error || 'Failed to read file');
     }
@@ -88,7 +88,7 @@ export async function readTextFile(filePath: string): Promise<string> {
  */
 export async function writeTextFile(filePath: string, content: string): Promise<void> {
   if (isElectron && window.electronAPI) {
-    const result = await window.electronAPI.fs.writeTextFileAbsolute(filePath, content);
+    const result = await window.electronAPI.fs.writeSelectedTextFile(filePath, content);
     if (!result.success) {
       throw new Error(result.error || 'Failed to write file');
     }

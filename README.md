@@ -11,7 +11,7 @@ A **private, local-first desktop application** for organizing your entire life. 
 ## Security First
 
 - **AES-256-GCM Encryption** for all sensitive data
-- **Master Password Protection** with PBKDF2 key derivation (10,000 iterations)
+- **Master Password Protection** with PBKDF2 key derivation (100,000 iterations)
 - **Filesystem Storage** - Data stored in `~/Documents/PersonalHub/` (not in the app)
 - **No Cloud Storage** - everything stays on your device
 - **No Telemetry** - completely private

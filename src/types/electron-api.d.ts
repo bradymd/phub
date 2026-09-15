@@ -14,8 +14,8 @@ interface ElectronAPI {
     readTextFile: (filePath: string) => Promise<{ success: boolean; content?: string; error?: string }>;
     writeTextFile: (filePath: string, content: string) => Promise<{ success: boolean; error?: string }>;
     remove: (filePath: string) => Promise<{ success: boolean; error?: string }>;
-    readTextFileAbsolute: (filePath: string) => Promise<{ success: boolean; content?: string; error?: string }>;
-    writeTextFileAbsolute: (filePath: string, content: string) => Promise<{ success: boolean; error?: string }>;
+    readSelectedTextFile: (filePath: string) => Promise<{ success: boolean; content?: string; error?: string }>;
+    writeSelectedTextFile: (filePath: string, content: string) => Promise<{ success: boolean; error?: string }>;
   };
   docs: {
     exists: (relativePath: string) => Promise<{ exists: boolean }>;
