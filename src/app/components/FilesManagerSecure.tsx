@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, FolderPlus, Upload, FileText, Image as ImageIcon, Key, Edit, Search, File, AlertTriangle, HardDrive } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 import { PdfJsViewer } from './PdfJsViewer';
 import { formatDate } from '../../utils/locale';
 
@@ -363,8 +363,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    <PanelFrame>
         {/* Header */}
         <PanelBanner
           title="My Files"
@@ -729,7 +728,6 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </PanelFrame>
   );
 }

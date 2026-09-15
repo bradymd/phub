@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Mail, Phone, MapPin, Users, Key, Edit, Search, ArrowUpDown, Grid3x3, List } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 
 interface Contact {
   id: string;
@@ -159,8 +159,7 @@ export function ContactsManagerSecure({ onClose }: ContactsManagerSecureProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+    <PanelFrame>
         <PanelBanner
           title="Contacts"
           subtitle="Manage your personal and professional contacts"
@@ -404,7 +403,7 @@ export function ContactsManagerSecure({ onClose }: ContactsManagerSecureProps) {
             </div>
           )}
         </div>
-      </div>
+
 
       {/* Edit Modal */}
       {editingContact && (
@@ -596,6 +595,6 @@ export function ContactsManagerSecure({ onClose }: ContactsManagerSecureProps) {
           </div>
         </div>
       )}
-    </div>
+    </PanelFrame>
   );
 }

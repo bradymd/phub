@@ -405,6 +405,23 @@ export function PanelHeader({ title, icon: Icon, onClose, actions }: PanelHeader
 }
 
 // -----------------------------------------------------------------------------
+// Panel Frame - shared host shell for full-window workspace panels
+// -----------------------------------------------------------------------------
+interface PanelFrameProps {
+  children: ReactNode;
+}
+
+export function PanelFrame({ children }: PanelFrameProps) {
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
+      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl overflow-hidden">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// -----------------------------------------------------------------------------
 // Panel Banner - the standard dark-gradient top bar (per docs/DESIGN_SYSTEM.md)
 // Control order: search | grid/list | summary eye | extras | divider | Add | X
 // The gradient is the panel's accent colour; pass complete Tailwind stop
