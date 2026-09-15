@@ -178,8 +178,8 @@ export function PensionManagerSecure({ onClose }: PensionManagerSecureProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-6xl h-[90vh] flex flex-col shadow-2xl">
+    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
+      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl overflow-hidden">
         <PanelBanner
           title="Pension Manager"
           icon={PiggyBank}
