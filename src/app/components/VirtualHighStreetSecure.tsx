@@ -103,14 +103,7 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
     }
   };
 
-  const getFavicon = (url: string) => {
-    try {
-      const domain = new URL(url.startsWith('http') ? url : `https://${url}`).hostname;
-      return `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
-    } catch {
-      return '';
-    }
-  };
+  const isUsableFavicon = (favicon: string) => Boolean(favicon) && !favicon.includes('google.com/s2/favicons');
 
   const addEntry = async () => {
     if (!newEntry.name.trim() || !newEntry.url.trim()) return;
@@ -122,7 +115,7 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
         id: Date.now().toString(),
         ...newEntry,
         color: category?.color || '#6B7280',
-        favicon: getFavicon(newEntry.url)
+        favicon: ''
       };
 
       await storage.add('virtual_street', entry);
@@ -144,7 +137,7 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
       const updatedEntry: WebsiteEntry = {
         ...editingEntry,
         color: category?.color || '#6B7280',
-        favicon: getFavicon(editingEntry.url)
+        favicon: ''
       };
 
       await storage.update('virtual_street', editingEntry.id, updatedEntry);
@@ -748,7 +741,7 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
                               borderWidth: '2px'
                             }}
                           >
-                            {entry.favicon ? (
+                            {isUsableFavicon(entry.favicon) ? (
                               <img
                                 src={entry.favicon}
                                 alt={entry.name}
@@ -760,7 +753,7 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
                               />
                             ) : null}
                             <div
-                              className={`w-16 h-16 rounded-xl flex items-center justify-center text-white text-xl ${entry.favicon ? 'hidden' : ''}`}
+                              className={`w-16 h-16 rounded-xl flex items-center justify-center text-white text-xl ${isUsableFavicon(entry.favicon) ? 'hidden' : ''}`}
                               style={{ backgroundColor: entry.color }}
                             >
                               {getInitials(entry.name)}
@@ -825,23 +818,23 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
                         )}
                       </div>
                     )}
-                    {entry.favicon ? (
+                    {isUsableFavicon(entry.favicon) && (
                       <img
                         src={entry.favicon}
                         alt={entry.name}
                         className="w-8 h-8 rounded flex-shrink-0"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
+                          e.currentTarget.nextElementSibling?.classList.remove('hidden');
                         }}
                       />
-                    ) : (
-                      <div
-                        className="w-8 h-8 rounded flex items-center justify-center text-white text-xs flex-shrink-0"
-                        style={{ backgroundColor: entry.color }}
-                      >
-                        {getInitials(entry.name)}
-                      </div>
                     )}
+                    <div
+                      className={`w-8 h-8 rounded flex items-center justify-center text-white text-xs flex-shrink-0 ${isUsableFavicon(entry.favicon) ? 'hidden' : ''}`}
+                      style={{ backgroundColor: entry.color }}
+                    >
+                      {getInitials(entry.name)}
+                    </div>
                     <div className="flex-1 min-w-0 flex items-center gap-4">
                       <span className="font-medium text-gray-900 truncate" style={{ minWidth: '200px', maxWidth: '200px' }}>
                         {entry.name}
@@ -893,20 +886,23 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
-                {selectedEntry.favicon ? (
+                {isUsableFavicon(selectedEntry.favicon) ? (
                   <img
                     src={selectedEntry.favicon}
                     alt={selectedEntry.name}
                     className="w-12 h-12 rounded-xl"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                    }}
                   />
-                ) : (
-                  <div
-                    className="w-12 h-12 rounded-xl flex items-center justify-center text-white text-lg"
-                    style={{ backgroundColor: selectedEntry.color }}
-                  >
-                    {getInitials(selectedEntry.name)}
-                  </div>
-                )}
+                ) : null}
+                <div
+                  className={`w-12 h-12 rounded-xl flex items-center justify-center text-white text-lg ${isUsableFavicon(selectedEntry.favicon) ? 'hidden' : ''}`}
+                  style={{ backgroundColor: selectedEntry.color }}
+                >
+                  {getInitials(selectedEntry.name)}
+                </div>
                 <h3 className="text-gray-900">{selectedEntry.name}</h3>
               </div>
               <button
