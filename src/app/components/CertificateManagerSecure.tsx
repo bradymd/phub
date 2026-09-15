@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Award, Calendar, Edit2, Key, FileText, AlertCircle, ExternalLink, Search, Upload, Download, Eye, Grid3x3, List } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 import { PdfJsViewer } from './PdfJsViewer';
 import { formatDateUK } from '../../utils/dates';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
@@ -405,8 +405,7 @@ export function CertificateManagerSecure({ onClose }: CertificateManagerSecurePr
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl">
+    <PanelFrame>
         <PanelBanner
           title="Certificates"
           subtitle="Manage your important certificates and documents"
@@ -836,8 +835,6 @@ export function CertificateManagerSecure({ onClose }: CertificateManagerSecurePr
             </div>
           )}
         </div>
-      </div>
-
       {/* Edit Modal */}
       {editingCertificate && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -1187,6 +1184,6 @@ export function CertificateManagerSecure({ onClose }: CertificateManagerSecurePr
           </div>
         </div>
       )}
-    </div>
+    </PanelFrame>
   );
 }

@@ -4,7 +4,7 @@ import { useStorage, useDocumentService } from '../../contexts/StorageContext';
 import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 
 interface EducationRecord {
   id: string;
@@ -375,8 +375,7 @@ export function EducationManagerSecure({ onClose }: EducationManagerSecureProps)
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl">
+    <PanelFrame>
         <PanelBanner
           title="Education & Training"
           subtitle="Track your qualifications, certifications, and training"
@@ -770,8 +769,6 @@ export function EducationManagerSecure({ onClose }: EducationManagerSecureProps)
             </div>
           )}
         </div>
-      </div>
-
       {/* Edit Modal */}
       {editingRecord && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -1073,6 +1070,6 @@ export function EducationManagerSecure({ onClose }: EducationManagerSecureProps)
           </div>
         </div>
       )}
-    </div>
+    </PanelFrame>
   );
 }

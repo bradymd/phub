@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Briefcase, Calendar, Edit2, FileText, Key, ChevronDown, ChevronUp, Search, Eye, EyeOff, Grid3x3, List, Building2 } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 
 interface EmploymentRecord {
   id: string;
@@ -191,8 +191,7 @@ export function EmploymentManagerSecure({ onClose }: EmploymentManagerSecureProp
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl">
+    <PanelFrame>
         <PanelBanner
           title="Employment History"
           subtitle="Track your career journey, roles, and pension details"
@@ -465,8 +464,6 @@ export function EmploymentManagerSecure({ onClose }: EmploymentManagerSecureProp
             </div>
           )}
         </div>
-      </div>
-
       {/* Add Record Modal */}
           {showAddForm && (
             <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[9999] p-4">
@@ -869,6 +866,6 @@ export function EmploymentManagerSecure({ onClose }: EmploymentManagerSecureProp
           </div>
         </div>
       )}
-    </div>
+    </PanelFrame>
   );
 }
