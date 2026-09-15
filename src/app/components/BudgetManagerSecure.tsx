@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Receipt, TrendingDown, TrendingUp, Calendar, Edit2, Search, DollarSign, Eye, EyeOff, ArrowUpDown, ArrowUp, ArrowDown, Tag } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 
 interface BudgetItem {
   id: string;
@@ -388,8 +388,7 @@ export function BudgetManagerSecure({ onClose }: BudgetManagerSecureProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl">
+    <PanelFrame>
         <PanelBanner
           title="Budget & Expenses"
           icon={Receipt}
@@ -1119,10 +1118,9 @@ export function BudgetManagerSecure({ onClose }: BudgetManagerSecureProps) {
                 <strong>Note:</strong> Default categories (Housing, Utilities, etc.) cannot be deleted.
                 If you delete a custom category, budget items using it will show as "Other".
               </div>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-    </div>
+          )}
+    </PanelFrame>
   );
 }

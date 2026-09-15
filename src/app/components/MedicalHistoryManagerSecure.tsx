@@ -5,7 +5,7 @@ import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { formatDateUK, isPastDate, isDueSoon } from '../../utils/dates';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 
 interface HealthcareProvider {
   id: string;
@@ -509,8 +509,7 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl">
+    <PanelFrame>
         <PanelBanner
           title="Medical History"
           subtitle="Track consultations, tests, treatments, and medical records"
@@ -1994,7 +1993,6 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
           </div>
         </div>
       )}
-    </div>
-    </div>
+    </PanelFrame>
   );
 }

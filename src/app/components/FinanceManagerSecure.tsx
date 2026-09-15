@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Wallet, TrendingUp, PiggyBank, Edit2, Search, ExternalLink, Eye, EyeOff, Grid3x3, List } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 
 interface FinanceAccount {
   id: string;
@@ -220,8 +220,7 @@ export function FinanceManagerSecure({ onClose }: FinanceManagerSecureProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl">
+    <PanelFrame>
         <PanelBanner
           title="Banks & Savings Manager"
           icon={Wallet}
@@ -920,8 +919,6 @@ export function FinanceManagerSecure({ onClose }: FinanceManagerSecureProps) {
           )}
           </>
         </div>
-      </div>
-
       {/* Account Details Modal */}
       {viewingDetails && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -1188,6 +1185,6 @@ export function FinanceManagerSecure({ onClose }: FinanceManagerSecureProps) {
           </div>
         </div>
       )}
-    </div>
+    </PanelFrame>
   );
 }

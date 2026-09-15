@@ -5,7 +5,7 @@ import {
   TrendingDown, AlertCircle, FileText, Download, Eye, EyeOff
 } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 
 // Budget panel data structure (for import)
 interface BudgetItem {
@@ -533,8 +533,7 @@ export function KakeiboManagerSecure({ onClose }: KakeiboManagerSecureProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl">
+    <PanelFrame>
         {/* Header */}
         <PanelBanner
           title="家計簿 Kakeibo"
@@ -894,7 +893,6 @@ export function KakeiboManagerSecure({ onClose }: KakeiboManagerSecureProps) {
 
         </div>
         </div>
-      </div>
 
       {/* Setup Modal */}
       {showSetup && (
@@ -1567,6 +1565,6 @@ export function KakeiboManagerSecure({ onClose }: KakeiboManagerSecureProps) {
           </div>
         </div>
       )}
-    </div>
+    </PanelFrame>
   );
 }
