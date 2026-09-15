@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Eye, EyeOff, Store, Grid3x3, List, Download, Upload, Key, RefreshCw, Copy, Check, Edit, Search, Filter, CheckSquare, Square, ArrowUpDown } from 'lucide-react';
 import { generatePassword, calculatePasswordStrength, getPasswordStrengthLabel, getPasswordStrengthColor } from '../../utils/crypto';
 import { useStorage } from '../../contexts/StorageContext';
+import { PanelFrame } from '../../components/ui/PanelParts';
 
 interface WebsiteEntry {
   id: string;
@@ -394,8 +395,7 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl">
+    <PanelFrame>
         {/* Header */}
         <div className="p-6 border-b border-gray-200 bg-gradient-to-r from-blue-500 to-blue-700 text-white rounded-t-2xl">
           <div className="flex items-center justify-between mb-4">
@@ -887,8 +887,6 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
             </div>
           )}
         </div>
-      </div>
-
       {/* Detail Modal */}
       {selectedEntry && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -1162,6 +1160,6 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
           </div>
         </div>
       )}
-    </div>
+    </PanelFrame>
   );
 }

@@ -5,7 +5,7 @@ import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { formatDateUK, isPastDate, isDueSoon } from '../../utils/dates';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
-import { PanelBanner } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 
 interface DentalPractice {
   id: string;
@@ -963,8 +963,7 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
   const expandedRecordData = expandedRecord ? records.find(r => r.id === expandedRecord) : null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl shadow-2xl flex flex-col">
+    <PanelFrame>
         {/* Header */}
         <PanelBanner
           title="Dental Records"
@@ -1321,7 +1320,6 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </PanelFrame>
   );
 }
