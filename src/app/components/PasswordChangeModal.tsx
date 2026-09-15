@@ -98,10 +98,10 @@ export function PasswordChangeModal({ onClose, currentPassword }: PasswordChange
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[9999] p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto p-6 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+          <h2 className="min-w-0 text-2xl font-bold text-gray-900 flex items-center gap-2 break-words">
             <Lock className="w-6 h-6 text-blue-600" />
             Change Master Password
           </h2>
