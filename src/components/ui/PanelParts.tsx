@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { Edit2, Trash, Download, Eye, EyeOff, FileText, X, ChevronDown, ChevronUp, Search, Grid3x3, List, Plus } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { seasonalTheme } from '../../config/seasonal-themes';
 
 // =============================================================================
 // Shared Panel Components
@@ -412,9 +413,9 @@ interface PanelFrameProps {
   surfaceClassName?: string;
 }
 
-export function PanelFrame({ children, surfaceClassName = 'bg-white' }: PanelFrameProps) {
+export function PanelFrame({ children, surfaceClassName = seasonalTheme.panelSurface }: PanelFrameProps) {
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
+    <div className={`fixed inset-0 ${seasonalTheme.panelBackdrop} z-50 overflow-hidden`}>
       <div className={`absolute inset-2 ${surfaceClassName} rounded-2xl flex flex-col shadow-2xl overflow-hidden`}>
         {children}
       </div>
@@ -430,7 +431,7 @@ interface PanelLoadingStateProps {
   accentClassName?: string;
 }
 
-export function PanelLoadingState({ message, accentClassName = 'border-blue-600' }: PanelLoadingStateProps) {
+export function PanelLoadingState({ message, accentClassName = seasonalTheme.loadingAccent }: PanelLoadingStateProps) {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <div className="bg-white rounded-2xl p-8 text-center">

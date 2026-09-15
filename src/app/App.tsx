@@ -26,6 +26,7 @@ import { BackupManager } from './components/BackupManager';
 import { PasswordChangeModal } from './components/PasswordChangeModal';
 import { UpdateNotification } from './components/UpdateNotification';
 import { IntegrityBanner } from './components/IntegrityBanner';
+import { seasonalTheme } from '../config/seasonal-themes';
 
 type ModalType = PanelModalId | null;
 
@@ -273,13 +274,13 @@ export default function App() {
 
   return (
     <StorageProvider masterPassword={masterPassword}>
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50">
+      <div className={`min-h-screen ${seasonalTheme.appBackground}`}>
       <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-gradient-to-br from-blue-600 to-purple-600 text-white rounded-xl shadow-lg">
+              <div className="p-3 bg-gradient-to-br from-slate-700 to-sky-700 text-white rounded-xl shadow-lg">
                 <LayoutDashboard className="w-8 h-8" />
               </div>
               <div>
