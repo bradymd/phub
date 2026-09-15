@@ -410,26 +410,30 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
             {categories.map(cat => {
               const count = files.filter(f => f.category === cat.id).length;
               return (
-                <button
+                <div
                   key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
+                  className={`flex items-center text-sm font-medium transition-colors ${
                     selectedCategory === cat.id
-                      ? 'bg-purple-600 text-white'
-                      : `${CATEGORY_COLORS[cat.color]} border`
+                      ? 'bg-purple-600 text-white rounded-lg'
+                      : `${CATEGORY_COLORS[cat.color]} border rounded-lg`
                   }`}
                 >
-                  {cat.name} ({count})
+                  <button
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className="px-3 py-1.5 flex items-center gap-2"
+                  >
+                    {cat.name} ({count})
+                  </button>
                   {count === 0 && selectedCategory !== cat.id && (
                     <button
-                      onClick={(e) => { e.stopPropagation(); deleteCategory(cat.id); }}
-                      className="hover:text-red-600"
+                      onClick={() => deleteCategory(cat.id)}
+                      className="pr-2 hover:text-red-600"
                       title="Delete empty category"
                     >
                       <X className="w-3 h-3" />
                     </button>
                   )}
-                </button>
+                </div>
               );
             })}
             <button
