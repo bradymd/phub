@@ -291,9 +291,9 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   };
 
   const getFileIcon = (fileType: string) => {
-    if (fileType.startsWith('image/')) return <ImageIcon className="w-8 h-8 text-purple-600" />;
-    if (fileType === 'application/pdf') return <FileText className="w-8 h-8 text-red-600" />;
-    return <File className="w-8 h-8 text-gray-600" />;
+    if (fileType.startsWith('image/')) return <ImageIcon className="w-6 h-6 text-purple-600" />;
+    if (fileType === 'application/pdf') return <FileText className="w-6 h-6 text-red-600" />;
+    return <File className="w-6 h-6 text-gray-600" />;
   };
 
   const filteredFiles = files.filter(file => {
@@ -651,7 +651,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
           )}
 
           {/* Files grid */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3">
             {filteredFiles.length === 0 ? (
               <div className="col-span-full text-center py-12 text-gray-400">
                 <FolderPlus className="w-12 h-12 mx-auto mb-3 opacity-50" />
@@ -666,7 +666,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                 return (
                   <div
                     key={file.id}
-                    className="group relative bg-gray-100 rounded-xl overflow-hidden aspect-square cursor-pointer hover:ring-2 hover:ring-purple-400 transition-all"
+                    className="group relative bg-gray-100 rounded-lg overflow-hidden aspect-[4/3] cursor-pointer hover:ring-2 hover:ring-purple-400 transition-all"
                     onClick={() => setViewingFile(file)}
                   >
                     {/* Thumbnail or icon */}
@@ -684,7 +684,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
 
                     {/* Overlay */}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                      <div className="absolute bottom-0 left-0 right-0 p-3">
+                      <div className="absolute bottom-0 left-0 right-0 p-2">
                         <p className="text-white text-sm font-medium truncate">{file.name}</p>
                         {file.description && (
                           <p className="text-white/80 text-xs truncate">{file.description}</p>
@@ -698,18 +698,18 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                           <span className="text-white/60 text-xs">{formatFileSize(file.size)}</span>
                         </div>
                       </div>
-                      <div className="absolute top-2 right-2 flex gap-1">
+                      <div className="absolute top-1 right-1 flex gap-1">
                         <button
                           onClick={(e) => { e.stopPropagation(); setEditingFile(file); setShowEditForm(true); }}
-                          className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                          className="p-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
                         >
-                          <Edit className="w-4 h-4" />
+                          <Edit className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); deleteFile(file.id); }}
-                          className="p-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                          className="p-1.5 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
                         >
-                          <Trash className="w-4 h-4" />
+                          <Trash className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
