@@ -4,7 +4,7 @@ import { useStorage, useDocumentService } from '../../contexts/StorageContext';
 import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
-import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame, PanelLoadingState } from '../../components/ui/PanelParts';
 
 interface EducationRecord {
   id: string;
@@ -364,14 +364,7 @@ export function EducationManagerSecure({ onClose }: EducationManagerSecureProps)
   };
 
   if (isLoading) {
-    return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-2xl p-8 text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Decrypting your education data...</p>
-        </div>
-      </div>
-    );
+    return <PanelLoadingState message="Decrypting your education data..." accentClassName="border-purple-600" />;
   }
 
   return (

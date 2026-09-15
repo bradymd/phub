@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Award, Calendar, Edit2, Key, FileText, AlertCircle, ExternalLink, Search, Upload, Download, Eye, Grid3x3, List } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
-import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame, PanelLoadingState } from '../../components/ui/PanelParts';
 import { PdfJsViewer } from './PdfJsViewer';
 import { formatDateUK } from '../../utils/dates';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
@@ -394,14 +394,7 @@ export function CertificateManagerSecure({ onClose }: CertificateManagerSecurePr
   };
 
   if (isLoading) {
-    return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-2xl p-8 text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Decrypting your certificates...</p>
-        </div>
-      </div>
-    );
+    return <PanelLoadingState message="Decrypting your certificates..." />;
   }
 
   return (

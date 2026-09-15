@@ -423,6 +423,25 @@ export function PanelFrame({ children, surfaceClassName = 'bg-white' }: PanelFra
 }
 
 // -----------------------------------------------------------------------------
+// Panel Loading State - consistent full-screen loading treatment
+// -----------------------------------------------------------------------------
+interface PanelLoadingStateProps {
+  message: string;
+  accentClassName?: string;
+}
+
+export function PanelLoadingState({ message, accentClassName = 'border-blue-600' }: PanelLoadingStateProps) {
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-2xl p-8 text-center">
+        <div className={`animate-spin rounded-full h-12 w-12 border-b-2 ${accentClassName} mx-auto mb-4`}></div>
+        <p className="text-gray-600">{message}</p>
+      </div>
+    </div>
+  );
+}
+
+// -----------------------------------------------------------------------------
 // Panel Banner - the standard dark-gradient top bar (per docs/DESIGN_SYSTEM.md)
 // Control order: search | grid/list | summary eye | extras | divider | Add | X
 // The gradient is the panel's accent colour; pass complete Tailwind stop

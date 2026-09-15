@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Wallet, TrendingUp, PiggyBank, Edit2, Search, ExternalLink, Eye, EyeOff, Grid3x3, List } from 'lucide-react';
 import { useStorage } from '../../contexts/StorageContext';
-import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame, PanelLoadingState } from '../../components/ui/PanelParts';
 
 interface FinanceAccount {
   id: string;
@@ -209,14 +209,7 @@ export function FinanceManagerSecure({ onClose }: FinanceManagerSecureProps) {
   const isaRemaining = isaAllowance - currentYearISAContributions;
 
   if (isLoading) {
-    return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-2xl p-8 text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Decrypting your finance data...</p>
-        </div>
-      </div>
-    );
+    return <PanelLoadingState message="Decrypting your finance data..." />;
   }
 
   return (
