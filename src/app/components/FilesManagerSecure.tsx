@@ -300,6 +300,12 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
     return <div className="p-2 rounded-lg bg-slate-200"><File className="w-6 h-6 text-slate-700" /></div>;
   };
 
+  const getFileCardTone = (fileType: string): string => {
+    if (fileType.startsWith('image/')) return 'bg-gradient-to-br from-purple-50 to-white border-purple-200';
+    if (fileType === 'application/pdf') return 'bg-gradient-to-br from-red-50 to-white border-red-200';
+    return 'bg-gradient-to-br from-slate-100 to-white border-slate-200';
+  };
+
   const filteredFiles = files.filter(file => {
     const matchesCategory = !selectedCategory || file.category === selectedCategory;
     const matchesSearch = !searchQuery ||
@@ -670,7 +676,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                 return (
                   <div
                     key={file.id}
-                    className="group relative bg-gray-100 rounded-lg overflow-hidden aspect-[4/3] border border-gray-200 cursor-pointer hover:ring-2 hover:ring-purple-400 transition-all"
+                    className={`group relative rounded-lg overflow-hidden aspect-[4/3] border shadow-sm cursor-pointer hover:-translate-y-0.5 hover:shadow-md hover:ring-2 hover:ring-purple-400 focus-within:ring-2 focus-within:ring-purple-500 transition-all ${getFileCardTone(file.fileType)}`}
                     onClick={() => setViewingFile(file)}
                   >
                     {/* Thumbnail or icon */}
@@ -681,7 +687,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-gray-50">
+                      <div className="w-full h-full flex items-center justify-center bg-white/50">
                         {getFileIcon(file.fileType)}
                       </div>
                     )}
