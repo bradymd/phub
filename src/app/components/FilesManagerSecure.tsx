@@ -666,7 +666,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                 return (
                   <div
                     key={file.id}
-                    className="group relative bg-gray-100 rounded-lg overflow-hidden aspect-[4/3] cursor-pointer hover:ring-2 hover:ring-purple-400 transition-all"
+                    className="group relative bg-gray-100 rounded-lg overflow-hidden aspect-[4/3] border border-gray-200 cursor-pointer hover:ring-2 hover:ring-purple-400 transition-all"
                     onClick={() => setViewingFile(file)}
                   >
                     {/* Thumbnail or icon */}
@@ -682,8 +682,14 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                       </div>
                     )}
 
+                    {/* Persistent file caption */}
+                    <div className="absolute bottom-0 left-0 right-0 p-2 bg-white/90 border-t border-gray-200 transition-opacity group-hover:opacity-0">
+                      <p className="text-gray-800 text-xs font-medium truncate" title={file.name}>{file.name}</p>
+                      <p className="text-gray-500 text-[11px]">{formatFileSize(file.size)}</p>
+                    </div>
+
                     {/* Overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                       <div className="absolute bottom-0 left-0 right-0 p-2">
                         <p className="text-white text-sm font-medium truncate">{file.name}</p>
                         {file.description && (
