@@ -11,6 +11,7 @@ import {
   MOTRecord,
   ServiceEntry,
   Vehicle,
+  VehicleDocumentField,
   emptyServiceEntry,
   emptyVehicle,
   getFuelLabel,
@@ -20,6 +21,7 @@ import {
   getStatusLabel,
   getVehicleStatus,
 } from './model';
+import { VehicleDocumentUpload } from './VehicleDocumentUpload';
 import { VehicleSummary } from './VehicleSummary';
 
 interface VehicleManagerSecureProps {
@@ -289,12 +291,10 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
     }
   };
 
-  type DocumentField = 'documents' | 'insuranceDocuments' | 'breakdownDocuments' | 'financeDocuments';
-
   const handleFileUpload = async (
     event: React.ChangeEvent<HTMLInputElement>,
     isEditing: boolean = false,
-    docField: DocumentField = 'documents'
+    docField: VehicleDocumentField = 'documents'
   ) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -342,7 +342,7 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
     event.target.value = '';
   };
 
-  const removeDocument = async (docRef: DocumentReference, isEditing: boolean, docField: DocumentField = 'documents') => {
+  const removeDocument = async (docRef: DocumentReference, isEditing: boolean, docField: VehicleDocumentField = 'documents') => {
     try {
       await documentService.deleteDocument('certificates', docRef);
 
@@ -671,36 +671,15 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
                     </>
                   )}
                 </div>
-                {/* Finance Documents */}
                 {(newVehicle.ownership === 'financed' || newVehicle.ownership === 'leased') && (
-                  <div className="mt-3">
-                    <label className="block text-xs text-gray-500 mb-2">Finance Documents</label>
-                    <div className="flex flex-wrap gap-2 mb-2">
-                      {(newVehicle.financeDocuments || []).map((doc, idx) => (
-                        <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-purple-100 text-purple-700 rounded-lg">
-                          <FileText className="w-4 h-4" />
-                          <span className="text-sm">{doc.filename}</span>
-                          <button
-                            onClick={() => removeDocument(doc, false, 'financeDocuments')}
-                            className="p-1 hover:bg-purple-200 rounded"
-                            title="Remove document"
-                          >
-                            <Trash className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                    <label className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 w-fit">
-                      <Upload className="w-4 h-4 text-gray-500" />
-                      <span className="text-sm text-gray-600">Upload finance document</span>
-                      <input
-                        type="file"
-                        accept="image/*,.pdf"
-                        onChange={(e) => handleFileUpload(e, false, 'financeDocuments')}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
+                  <VehicleDocumentUpload
+                    documents={newVehicle.financeDocuments}
+                    label="Finance Documents"
+                    uploadLabel="Upload finance document"
+                    tone="purple"
+                    onUpload={(e) => handleFileUpload(e, false, 'financeDocuments')}
+                    onRemove={(doc) => removeDocument(doc, false, 'financeDocuments')}
+                  />
                 )}
               </div>
 
@@ -751,35 +730,14 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
                     />
                   </div>
                 </div>
-                {/* Insurance Documents */}
-                <div className="mt-3">
-                  <label className="block text-xs text-gray-500 mb-2">Insurance Documents</label>
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {(newVehicle.insuranceDocuments || []).map((doc, idx) => (
-                      <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-blue-100 text-blue-700 rounded-lg">
-                        <FileText className="w-4 h-4" />
-                        <span className="text-sm">{doc.filename}</span>
-                        <button
-                          onClick={() => removeDocument(doc, false, 'insuranceDocuments')}
-                          className="p-1 hover:bg-blue-200 rounded"
-                          title="Remove document"
-                        >
-                          <Trash className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  <label className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 w-fit">
-                    <Upload className="w-4 h-4 text-gray-500" />
-                    <span className="text-sm text-gray-600">Upload insurance document</span>
-                    <input
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={(e) => handleFileUpload(e, false, 'insuranceDocuments')}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
+                <VehicleDocumentUpload
+                  documents={newVehicle.insuranceDocuments}
+                  label="Insurance Documents"
+                  uploadLabel="Upload insurance document"
+                  tone="blue"
+                  onUpload={(e) => handleFileUpload(e, false, 'insuranceDocuments')}
+                  onRemove={(doc) => removeDocument(doc, false, 'insuranceDocuments')}
+                />
               </div>
 
               {/* Contacts */}
@@ -815,35 +773,14 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
                     className="px-4 py-2 border border-gray-300 rounded-lg bg-white"
                   />
                 </div>
-                {/* Breakdown Documents */}
-                <div className="mt-3">
-                  <label className="block text-xs text-gray-500 mb-2">Breakdown/Recovery Documents</label>
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {(newVehicle.breakdownDocuments || []).map((doc, idx) => (
-                      <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-orange-100 text-orange-700 rounded-lg">
-                        <FileText className="w-4 h-4" />
-                        <span className="text-sm">{doc.filename}</span>
-                        <button
-                          onClick={() => removeDocument(doc, false, 'breakdownDocuments')}
-                          className="p-1 hover:bg-orange-200 rounded"
-                          title="Remove document"
-                        >
-                          <Trash className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  <label className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 w-fit">
-                    <Upload className="w-4 h-4 text-gray-500" />
-                    <span className="text-sm text-gray-600">Upload breakdown document</span>
-                    <input
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={(e) => handleFileUpload(e, false, 'breakdownDocuments')}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
+                <VehicleDocumentUpload
+                  documents={newVehicle.breakdownDocuments}
+                  label="Breakdown/Recovery Documents"
+                  uploadLabel="Upload breakdown document"
+                  tone="orange"
+                  onUpload={(e) => handleFileUpload(e, false, 'breakdownDocuments')}
+                  onRemove={(doc) => removeDocument(doc, false, 'breakdownDocuments')}
+                />
               </div>
 
               {/* Key Dates */}
@@ -1230,41 +1167,16 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
                     </>
                   )}
                 </div>
-                {/* Finance Documents */}
                 {(editingVehicle.ownership === 'financed' || editingVehicle.ownership === 'leased') && (
-                  <div className="mt-3">
-                    <label className="block text-xs text-gray-500 mb-2">Finance Documents</label>
-                    <div className="flex flex-wrap gap-2 mb-2">
-                      {(editingVehicle.financeDocuments || []).map((doc, idx) => (
-                        <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-purple-100 text-purple-700 rounded-lg">
-                          <FileText className="w-4 h-4" />
-                          <button
-                            onClick={() => viewFile(doc)}
-                            className="text-sm hover:underline"
-                          >
-                            {doc.filename}
-                          </button>
-                          <button
-                            onClick={() => removeDocument(doc, true, 'financeDocuments')}
-                            className="p-1 hover:bg-purple-200 rounded"
-                            title="Remove document"
-                          >
-                            <Trash className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                    <label className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 w-fit">
-                      <Upload className="w-4 h-4 text-gray-500" />
-                      <span className="text-sm text-gray-600">Upload finance document</span>
-                      <input
-                        type="file"
-                        accept="image/*,.pdf"
-                        onChange={(e) => handleFileUpload(e, true, 'financeDocuments')}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
+                  <VehicleDocumentUpload
+                    documents={editingVehicle.financeDocuments}
+                    label="Finance Documents"
+                    uploadLabel="Upload finance document"
+                    tone="purple"
+                    onUpload={(e) => handleFileUpload(e, true, 'financeDocuments')}
+                    onRemove={(doc) => removeDocument(doc, true, 'financeDocuments')}
+                    onView={viewFile}
+                  />
                 )}
               </div>
 
@@ -1315,40 +1227,15 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
                     />
                   </div>
                 </div>
-                {/* Insurance Documents */}
-                <div className="mt-3">
-                  <label className="block text-xs text-gray-500 mb-2">Insurance Documents</label>
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {(editingVehicle.insuranceDocuments || []).map((doc, idx) => (
-                      <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-blue-100 text-blue-700 rounded-lg">
-                        <FileText className="w-4 h-4" />
-                        <button
-                          onClick={() => viewFile(doc)}
-                          className="text-sm hover:underline"
-                        >
-                          {doc.filename}
-                        </button>
-                        <button
-                          onClick={() => removeDocument(doc, true, 'insuranceDocuments')}
-                          className="p-1 hover:bg-blue-200 rounded"
-                          title="Remove document"
-                        >
-                          <Trash className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  <label className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 w-fit">
-                    <Upload className="w-4 h-4 text-gray-500" />
-                    <span className="text-sm text-gray-600">Upload insurance document</span>
-                    <input
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={(e) => handleFileUpload(e, true, 'insuranceDocuments')}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
+                <VehicleDocumentUpload
+                  documents={editingVehicle.insuranceDocuments}
+                  label="Insurance Documents"
+                  uploadLabel="Upload insurance document"
+                  tone="blue"
+                  onUpload={(e) => handleFileUpload(e, true, 'insuranceDocuments')}
+                  onRemove={(doc) => removeDocument(doc, true, 'insuranceDocuments')}
+                  onView={viewFile}
+                />
               </div>
 
               {/* Contacts */}
@@ -1384,40 +1271,15 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
                     className="px-4 py-2 border border-gray-300 rounded-lg bg-white"
                   />
                 </div>
-                {/* Breakdown Documents */}
-                <div className="mt-3">
-                  <label className="block text-xs text-gray-500 mb-2">Breakdown/Recovery Documents</label>
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {(editingVehicle.breakdownDocuments || []).map((doc, idx) => (
-                      <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-orange-100 text-orange-700 rounded-lg">
-                        <FileText className="w-4 h-4" />
-                        <button
-                          onClick={() => viewFile(doc)}
-                          className="text-sm hover:underline"
-                        >
-                          {doc.filename}
-                        </button>
-                        <button
-                          onClick={() => removeDocument(doc, true, 'breakdownDocuments')}
-                          className="p-1 hover:bg-orange-200 rounded"
-                          title="Remove document"
-                        >
-                          <Trash className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  <label className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 w-fit">
-                    <Upload className="w-4 h-4 text-gray-500" />
-                    <span className="text-sm text-gray-600">Upload breakdown document</span>
-                    <input
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={(e) => handleFileUpload(e, true, 'breakdownDocuments')}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
+                <VehicleDocumentUpload
+                  documents={editingVehicle.breakdownDocuments}
+                  label="Breakdown/Recovery Documents"
+                  uploadLabel="Upload breakdown document"
+                  tone="orange"
+                  onUpload={(e) => handleFileUpload(e, true, 'breakdownDocuments')}
+                  onRemove={(doc) => removeDocument(doc, true, 'breakdownDocuments')}
+                  onView={viewFile}
+                />
               </div>
 
               {/* Key Dates */}

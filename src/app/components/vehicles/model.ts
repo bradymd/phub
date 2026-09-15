@@ -63,6 +63,7 @@ export interface Vehicle {
 }
 
 export type VehicleStatus = NonNullable<Vehicle['status']>;
+export type VehicleDocumentField = 'documents' | 'insuranceDocuments' | 'breakdownDocuments' | 'financeDocuments';
 
 export const emptyVehicle: Omit<Vehicle, 'id'> = {
   registration: '',
