@@ -1,160 +1,30 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash, Car, Calendar, Edit2, FileText, Search, Eye, EyeOff, Grid3x3, List, Download, AlertCircle, Phone, Shield, Wrench, Upload, Printer } from 'lucide-react';
-import { useStorage, useDocumentService } from '../../contexts/StorageContext';
-import { PdfJsViewer } from './PdfJsViewer';
-import { DocumentReference } from '../../services/document-service';
-import { printRecord, formatCurrency } from '../../utils/print';
-import { formatDateUK, isPastDate, isDueSoon } from '../../utils/dates';
-import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
-import { PanelBanner } from '../../components/ui/PanelParts';
-
-interface ServiceEntry {
-  id: string;
-  date: string;
-  mileage: number;
-  type: 'service' | 'mot' | 'repair' | 'tyres' | 'other';
-  description: string;
-  cost: number;
-  garage: string;
-  nextServiceDate?: string;
-  nextServiceMileage?: number;
-  documents?: DocumentReference[];
-}
-
-interface MOTRecord {
-  id: string;
-  testDate: string;
-  expiryDate: string;
-  testCentre: string;
-  mileage: number;
-  result: 'pass' | 'fail';
-  advisories?: string;
-  certificate?: DocumentReference;
-  receipt?: DocumentReference;
-  otherDocuments?: DocumentReference[];
-}
-
-interface Vehicle {
-  id: string;
-  // Basic info
-  registration: string;
-  make: string;
-  model: string;
-  year: string;
-  color: string;
-  fuelType: 'petrol' | 'diesel' | 'electric' | 'hybrid' | 'other';
-  // Status: archived vehicles are greyed out and excluded from alerts
-  status?: 'active' | 'on_order' | 'archived';
-  // Purchase info
-  purchaseDate: string;
-  purchasePrice: number;
-  purchasedFrom: string;
-  ownership: 'owned' | 'financed' | 'leased';
-  monthlyPayment: number;
-  financeEndDate: string;
-  financeDocuments?: DocumentReference[];
-  // Insurance
-  insurer: string;
-  insurancePolicyNumber: string;
-  insuranceRenewalDate: string;
-  insuranceType: 'comprehensive' | 'third_party' | 'third_party_fire_theft' | '';
-  insuredDrivers: string;
-  insuranceDocuments?: DocumentReference[];
-  // Key contacts
-  breakdownProvider: string;
-  breakdownMembershipNumber: string;
-  breakdownContact: string;
-  recoveryContact: string;
-  breakdownDocuments?: DocumentReference[];
-  // Important dates
-  motDueDate: string;
-  taxDueDate: string;
-  // MOT History
-  motHistory?: MOTRecord[];
-  // Current status
-  currentMileage: number;
-  // Documents (legacy - for backwards compatibility)
-  documents?: DocumentReference[];
-  // Service history
-  serviceHistory: ServiceEntry[];
-  notes: string;
-}
+import { useStorage, useDocumentService } from '../../../contexts/StorageContext';
+import { PdfJsViewer } from '../PdfJsViewer';
+import { DocumentReference } from '../../../services/document-service';
+import { printRecord, formatCurrency } from '../../../utils/print';
+import { formatDateUK, isPastDate, isDueSoon } from '../../../utils/dates';
+import { dataUrlToBlobUrl, downloadDataUrl } from '../../../utils/blob';
+import { PanelBanner } from '../../../components/ui/PanelParts';
+import {
+  MOTRecord,
+  ServiceEntry,
+  Vehicle,
+  emptyServiceEntry,
+  emptyVehicle,
+  getFuelLabel,
+  getNextServiceDueDate,
+  getOwnershipLabel,
+  getServiceTypeLabel,
+  getStatusLabel,
+  getVehicleStatus,
+} from './model';
+import { VehicleSummary } from './VehicleSummary';
 
 interface VehicleManagerSecureProps {
   onClose: () => void;
 }
-
-const emptyVehicle: Omit<Vehicle, 'id'> = {
-  registration: '',
-  make: '',
-  model: '',
-  year: '',
-  color: '',
-  fuelType: 'petrol',
-  status: 'active',
-  purchaseDate: '',
-  purchasePrice: 0,
-  purchasedFrom: '',
-  ownership: 'owned',
-  monthlyPayment: 0,
-  financeEndDate: '',
-  financeDocuments: [],
-  insurer: '',
-  insurancePolicyNumber: '',
-  insuranceRenewalDate: '',
-  insuranceType: '',
-  insuredDrivers: '',
-  insuranceDocuments: [],
-  breakdownProvider: '',
-  breakdownMembershipNumber: '',
-  breakdownContact: '',
-  recoveryContact: '',
-  breakdownDocuments: [],
-  motDueDate: '',
-  taxDueDate: '',
-  motHistory: [],
-  currentMileage: 0,
-  documents: [],
-  serviceHistory: [],
-  notes: ''
-};
-
-const emptyServiceEntry: Omit<ServiceEntry, 'id'> = {
-  date: '',
-  mileage: 0,
-  type: 'service',
-  description: '',
-  cost: 0,
-  nextServiceDate: '',
-  nextServiceMileage: 0,
-  documents: [],
-  garage: ''
-};
-
-// Get the next service due date from the most recent service entry
-const getNextServiceDueDate = (vehicle: Vehicle): string | null => {
-  const serviceHistory = vehicle.serviceHistory || [];
-  if (serviceHistory.length === 0) return null;
-
-  // Find entries with nextServiceDate, sorted by date descending
-  const entriesWithNextDate = serviceHistory
-    .filter(entry => entry.nextServiceDate)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-  return entriesWithNextDate.length > 0 ? entriesWithNextDate[0].nextServiceDate! : null;
-};
-
-// Existing vehicles without a status field are treated as active
-const getVehicleStatus = (vehicle: Vehicle): 'active' | 'on_order' | 'archived' =>
-  vehicle.status || 'active';
-
-const getStatusLabel = (status: 'active' | 'on_order' | 'archived'): string => {
-  switch (status) {
-    case 'on_order': return 'On Order';
-    case 'archived': return 'Archived';
-    default: return 'Active';
-  }
-};
 
 export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
   const storage = useStorage();
@@ -625,35 +495,6 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
     insuranceDue: alertableVehicles.filter(v => isDueSoon(v.insuranceRenewalDate) || isPastDate(v.insuranceRenewalDate)).length,
   };
 
-  const getOwnershipLabel = (ownership: string) => {
-    switch (ownership) {
-      case 'owned': return 'Owned';
-      case 'financed': return 'Financed';
-      case 'leased': return 'Leased';
-      default: return ownership;
-    }
-  };
-
-  const getFuelLabel = (fuel: string) => {
-    switch (fuel) {
-      case 'petrol': return 'Petrol';
-      case 'diesel': return 'Diesel';
-      case 'electric': return 'Electric';
-      case 'hybrid': return 'Hybrid';
-      default: return fuel;
-    }
-  };
-
-  const getServiceTypeLabel = (type: string) => {
-    switch (type) {
-      case 'service': return 'Service';
-      case 'mot': return 'MOT';
-      case 'repair': return 'Repair';
-      case 'tyres': return 'Tyres';
-      default: return 'Other';
-    }
-  };
-
   const startEdit = (vehicle: Vehicle) => {
     setEditingVehicle({ ...vehicle });
   };
@@ -690,40 +531,7 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
           </div>
         )}
 
-        {/* Summary Cards */}
-        {showSummary && (
-          <div className="p-6 bg-gradient-to-br from-slate-50 to-slate-100 border-b border-gray-200">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-white rounded-xl p-4 shadow-sm">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="p-2 bg-slate-100 text-slate-600 rounded-lg">
-                    <Car className="w-5 h-5" />
-                  </div>
-                  <p className="text-sm text-gray-600">Total Vehicles</p>
-                </div>
-                <p className="text-2xl font-semibold text-gray-900">{counts.total}</p>
-              </div>
-              <div className="bg-white rounded-xl p-4 shadow-sm">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className={`p-2 rounded-lg ${counts.motDue > 0 ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
-                    <FileText className="w-5 h-5" />
-                  </div>
-                  <p className="text-sm text-gray-600">MOT Due</p>
-                </div>
-                <p className={`text-2xl font-semibold ${counts.motDue > 0 ? 'text-red-600' : 'text-gray-900'}`}>{counts.motDue}</p>
-              </div>
-              <div className="bg-white rounded-xl p-4 shadow-sm">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className={`p-2 rounded-lg ${counts.insuranceDue > 0 ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600'}`}>
-                    <Shield className="w-5 h-5" />
-                  </div>
-                  <p className="text-sm text-gray-600">Insurance Due</p>
-                </div>
-                <p className={`text-2xl font-semibold ${counts.insuranceDue > 0 ? 'text-orange-600' : 'text-gray-900'}`}>{counts.insuranceDue}</p>
-              </div>
-            </div>
-          </div>
-        )}
+        {showSummary && <VehicleSummary counts={counts} />}
 
         {/* Main Content */}
         <div className="flex-1 overflow-y-auto min-h-0 p-6" style={{ willChange: 'transform', transform: 'translateZ(0)' }}>

@@ -27,7 +27,7 @@ import { AIOverview } from './components/AIOverview';
 import { EmploymentManagerSecure } from './components/EmploymentManagerSecure';
 import { EducationManagerSecure } from './components/EducationManagerSecure';
 import { CertificateManagerSecure } from './components/CertificateManagerSecure';
-import { VehicleManagerSecure } from './components/VehicleManagerSecure';
+import { VehicleManagerSecure } from './components/vehicles/VehicleManagerSecure';
 import { PropertyManagerSecure } from './components/PropertyManagerSecure';
 import { KakeiboManagerSecure } from './components/KakeiboManagerSecure';
 import { MedicalHistoryManagerSecure } from './components/MedicalHistoryManagerSecure';
