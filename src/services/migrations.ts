@@ -1,4 +1,4 @@
-import { STORAGE_KEYS } from './storage-keys';
+import { canonicalStorageKey, STORAGE_KEYS } from './storage-keys';
 
 /**
  * Data Migration System
@@ -61,7 +61,8 @@ export interface VersionedData<T = any> {
  * Check if data needs migration
  */
 export function needsMigration(storageKey: string, currentVersion: number): boolean {
-  const targetVersion = SCHEMA_VERSIONS[storageKey];
+  const canonicalKey = canonicalStorageKey(storageKey);
+  const targetVersion = SCHEMA_VERSIONS[canonicalKey];
   if (targetVersion === undefined) {
     console.warn(`Unknown storage key: ${storageKey}`);
     return false;
@@ -77,13 +78,14 @@ export function migrateData<T>(
   data: T[],
   fromVersion: number
 ): { data: T[]; toVersion: number } {
-  const targetVersion = SCHEMA_VERSIONS[storageKey];
+  const canonicalKey = canonicalStorageKey(storageKey);
+  const targetVersion = SCHEMA_VERSIONS[canonicalKey];
   if (targetVersion === undefined) {
     console.warn(`Unknown storage key: ${storageKey}`);
     return { data, toVersion: fromVersion };
   }
 
-  const keyMigrations = migrations[storageKey] || [];
+  const keyMigrations = migrations[canonicalKey] || [];
   let migratedData = data;
   let currentVersion = fromVersion;
 
@@ -110,8 +112,9 @@ export function migrateData<T>(
  * Wrap raw data array with version info
  */
 export function wrapWithVersion<T>(storageKey: string, data: T[]): VersionedData<T> {
+  const canonicalKey = canonicalStorageKey(storageKey);
   return {
-    schemaVersion: SCHEMA_VERSIONS[storageKey] || 1,
+    schemaVersion: SCHEMA_VERSIONS[canonicalKey] || 1,
     data
   };
 }
@@ -125,16 +128,16 @@ export function unwrapAndMigrate<T>(
 ): T[] {
   // Handle legacy data (array without version wrapper)
   if (Array.isArray(versionedData)) {
-    console.log(`Legacy data detected for ${storageKey}, assuming v1`);
     const { data } = migrateData(storageKey, versionedData, 1);
     return data;
   }
 
   // Handle versioned data
   const { schemaVersion, data } = versionedData;
+  const canonicalKey = canonicalStorageKey(storageKey);
 
-  if (needsMigration(storageKey, schemaVersion)) {
-    console.log(`Migrating ${storageKey} from v${schemaVersion} to v${SCHEMA_VERSIONS[storageKey]}`);
+  if (needsMigration(canonicalKey, schemaVersion)) {
+    console.log(`Migrating ${canonicalKey} from v${schemaVersion} to v${SCHEMA_VERSIONS[canonicalKey]}`);
     const { data: migratedData } = migrateData(storageKey, data, schemaVersion);
     return migratedData;
   }

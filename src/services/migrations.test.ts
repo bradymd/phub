@@ -17,4 +17,14 @@ describe('migration data wrappers', () => {
     expect(unwrapAndMigrate('contacts', { schemaVersion: 1, data })).toEqual(data);
     expect(unwrapAndMigrate('contacts', data)).toEqual(data);
   });
+
+  it('accepts legacy storage aliases during migration', () => {
+    const data = [{ id: 'certificate-1', title: 'Qualification' }];
+
+    expect(wrapWithVersion('certificates', data)).toEqual({
+      schemaVersion: 1,
+      data,
+    });
+    expect(unwrapAndMigrate('certificates', data)).toEqual(data);
+  });
 });
