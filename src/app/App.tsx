@@ -22,7 +22,6 @@ import { CategoriesWithReminders } from './components/CategoriesWithReminders';
 import MasterPasswordSetup from './components/MasterPasswordSetup';
 import MasterPasswordUnlock from './components/MasterPasswordUnlock';
 import { StorageProvider, useChangePassword } from '../contexts/StorageContext';
-import { ImportWizard } from './components/ImportWizard';
 import { BackupManager } from './components/BackupManager';
 import { PasswordChangeModal } from './components/PasswordChangeModal';
 import { UpdateNotification } from './components/UpdateNotification';
@@ -46,8 +45,6 @@ export default function App() {
   const [masterPassword, setMasterPassword] = useState('');
   const [hasMasterPassword, setHasMasterPassword] = useState(false);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
-  const [showImportWizard, setShowImportWizard] = useState(false);
-  const [importChecked, setImportChecked] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [showCategorySettings, setShowCategorySettings] = useState(false);
@@ -131,42 +128,6 @@ export default function App() {
   const handleUnlockSuccess = (password: string) => {
     setMasterPassword(password);
     setIsUnlocked(true);
-  };
-
-  // Check if this is first run in desktop app and needs import
-  useEffect(() => {
-    const checkFirstRun = async () => {
-      if (!isUnlocked || importChecked) return;
-
-      // Only check for import in Tauri desktop app
-      const isTauri = typeof window !== 'undefined' && '__TAURI__' in window;
-      if (!isTauri) {
-        setImportChecked(true);
-        return;
-      }
-
-      try {
-        // Check if any data files exist
-        const { checkDataFileExists } = await import('../utils/file-system');
-        const hasData = await checkDataFileExists('PersonalHub/data/virtual_street.encrypted.json');
-
-        if (!hasData) {
-          // First run - show import wizard
-          setShowImportWizard(true);
-        }
-        setImportChecked(true);
-      } catch (err) {
-        console.error('Error checking first run:', err);
-        setImportChecked(true);
-      }
-    };
-
-    checkFirstRun();
-  }, [isUnlocked, importChecked]);
-
-  const handleImportComplete = () => {
-    setShowImportWizard(false);
-    window.location.reload(); // Reload to show imported data
   };
 
   // Toggle category visibility
@@ -296,11 +257,6 @@ export default function App() {
   // Show unlock screen if password exists but not unlocked
   if (!isUnlocked) {
     return <MasterPasswordUnlock onUnlockSuccess={handleUnlockSuccess} />;
-  }
-
-  // Show import wizard on first run (desktop app only)
-  if (showImportWizard) {
-    return <ImportWizard masterPassword={masterPassword} onImportComplete={handleImportComplete} />;
   }
 
   // Use panels from central registry, filtered by search

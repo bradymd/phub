@@ -173,14 +173,7 @@ npm run electron:dev
 ### Build for Production
 
 ```bash
-# Linux
 npm run build:linux
-
-# Windows (on Windows machine)
-npm run build:win
-
-# macOS (on macOS machine)
-npm run build:mac
 ```
 
 Output files are in `dist-electron/`.
@@ -239,7 +232,7 @@ See [docs/RELEASING_UPDATES.md](docs/RELEASING_UPDATES.md) for release instructi
 
 ## Tech Stack
 
-- **Electron** - Cross-platform desktop framework
+- **Electron** - Linux desktop runtime
 - **React 18** + **TypeScript**
 - **Vite** - Fast build tool
 - **TailwindCSS** - Utility-first styling
