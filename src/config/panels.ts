@@ -57,30 +57,6 @@ export type Region = 'global' | 'uk' | 'us' | 'eu';
 // Tailwind color classes for panel accents
 export type PanelColor = 'amber' | 'indigo' | 'blue' | 'rose' | 'teal' | 'sky' | 'slate' | 'emerald' | 'orange' | 'cyan' | 'purple' | 'green' | 'pink';
 
-export interface PanelDefinition {
-  id: string;
-  title: string;
-  icon: LucideIcon;
-  description: string;
-
-  // Organization
-  group: PanelGroup;
-
-  // Visibility
-  defaultVisible: boolean;  // Show by default for new users
-
-  // Regional
-  region: Region;           // 'global' = available everywhere
-
-  // Appearance
-  color: PanelColor;        // Accent color for the panel
-
-  // Future expansion
-  tags?: string[];          // Searchable tags
-  version?: string;         // For tracking panel versions
-  sortOrder?: number;       // Custom sort within group
-}
-
 // Type for panel IDs - update when adding new panels
 export type PanelId =
   | 'certificates'
@@ -111,6 +87,30 @@ export type PanelId =
   // | 'collectibles'
   // | 'property-us'
   ;
+
+export interface PanelDefinition {
+  id: PanelId;
+  title: string;
+  icon: LucideIcon;
+  description: string;
+
+  // Organization
+  group: PanelGroup;
+
+  // Visibility
+  defaultVisible: boolean;  // Show by default for new users
+
+  // Regional
+  region: Region;           // 'global' = available everywhere
+
+  // Appearance
+  color: PanelColor;        // Accent color for the panel
+
+  // Future expansion
+  tags?: string[];          // Searchable tags
+  version?: string;         // For tracking panel versions
+  sortOrder?: number;       // Custom sort within group
+}
 
 /**
  * Panel Registry
@@ -505,7 +505,7 @@ export function getPanelGroups(): { group: PanelGroup; label: string; panels: Pa
 /**
  * Get default visible panel IDs for new users
  */
-export function getDefaultVisiblePanels(): string[] {
+export function getDefaultVisiblePanels(): PanelId[] {
   return panels
     .filter(p => p.defaultVisible)
     .map(p => p.id);
@@ -514,7 +514,7 @@ export function getDefaultVisiblePanels(): string[] {
 /**
  * Get panel by ID
  */
-export function getPanel(id: string): PanelDefinition | undefined {
+export function getPanel(id: PanelId): PanelDefinition | undefined {
   return panels.find(p => p.id === id);
 }
 

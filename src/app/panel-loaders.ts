@@ -5,7 +5,9 @@ export interface PanelComponentProps {
   onClose: () => void;
 }
 
-export type PanelModalId = PanelId | 'ai' | 'backup';
+export const systemPanelIds = ['ai', 'backup'] as const;
+export type SystemPanelId = typeof systemPanelIds[number];
+export type PanelModalId = PanelId | SystemPanelId;
 type PanelComponent = ComponentType<PanelComponentProps>;
 
 function lazyPanel(
