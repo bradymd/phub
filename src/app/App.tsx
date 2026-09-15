@@ -14,8 +14,10 @@ import {
   Eye,
   EyeOff,
   Search,
+  Palette,
 } from 'lucide-react';
 import { panels, getPanelGroups, getDefaultVisiblePanels } from '../config/panels';
+import { SEASONAL_THEMES, type SeasonalThemeId } from '../config/seasonal-themes';
 import { panelLoaders, PanelModalId } from './panel-loaders';
 import { CategoryCard } from './components/CategoryCard';
 import { CategoriesWithReminders } from './components/CategoriesWithReminders';
@@ -26,7 +28,6 @@ import { BackupManager } from './components/BackupManager';
 import { PasswordChangeModal } from './components/PasswordChangeModal';
 import { UpdateNotification } from './components/UpdateNotification';
 import { IntegrityBanner } from './components/IntegrityBanner';
-import { seasonalTheme } from '../config/seasonal-themes';
 
 type ModalType = PanelModalId | null;
 
@@ -51,6 +52,10 @@ export default function App() {
   const [showCategorySettings, setShowCategorySettings] = useState(false);
   const [appVersion, setAppVersion] = useState<string>('');
   const [panelSearch, setPanelSearch] = useState('');
+  const [themeId, setThemeId] = useState<SeasonalThemeId>(() => {
+    const saved = localStorage.getItem('seasonal_theme') as SeasonalThemeId | null;
+    return saved && saved in SEASONAL_THEMES ? saved : 'winter';
+  });
   const [hiddenCategories, setHiddenCategories] = useState<Set<string>>(() => {
     // Load hidden categories from localStorage
     const saved = localStorage.getItem('hidden_categories');
@@ -271,15 +276,28 @@ export default function App() {
     );
   });
   const ActivePanel = activeModal ? panelLoaders[activeModal] : null;
+  const activeTheme = SEASONAL_THEMES[themeId];
+
+  const changeTheme = (nextTheme: SeasonalThemeId) => {
+    setThemeId(nextTheme);
+    localStorage.setItem('seasonal_theme', nextTheme);
+  };
 
   return (
     <StorageProvider masterPassword={masterPassword}>
-      <div className={`min-h-screen ${seasonalTheme.appBackground}`}>
+      <div
+        className={`min-h-screen ${activeTheme.appBackground}`}
+        style={{
+          '--seasonal-panel-backdrop': activeTheme.panelBackdrop,
+          '--seasonal-panel-surface': activeTheme.panelSurface,
+          '--seasonal-loading-accent': activeTheme.loadingAccent,
+        } as React.CSSProperties}
+      >
       <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between mb-2">
+            <div className="flex items-center gap-3 min-w-0">
               <div className="p-3 bg-gradient-to-br from-slate-700 to-sky-700 text-white rounded-xl shadow-lg">
                 <LayoutDashboard className="w-8 h-8" />
               </div>
@@ -291,7 +309,22 @@ export default function App() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
+              <label className="flex shrink-0 items-center gap-2 px-3 py-2 bg-white text-gray-700 rounded-lg shadow-md border border-gray-200">
+                <Palette className="w-4 h-4 text-gray-500" />
+                <span className="sr-only">Seasonal theme</span>
+                <select
+                  value={themeId}
+                  onChange={(e) => changeTheme(e.target.value as SeasonalThemeId)}
+                  className="bg-transparent text-sm focus:outline-none"
+                  title="Seasonal theme"
+                >
+                  <option value="winter">Winter</option>
+                  <option value="spring">Spring</option>
+                  <option value="summer">Summer</option>
+                  <option value="autumn">Autumn</option>
+                </select>
+              </label>
               <button
                 onClick={() => setViewMode('grid')}
                 className={`p-2 rounded-lg transition-colors ${
@@ -317,7 +350,7 @@ export default function App() {
               <div className="w-px h-8 bg-gray-300 mx-2"></div>
               <button
                 onClick={() => setShowCategorySettings(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-white text-gray-700 rounded-lg hover:bg-gray-100 transition-colors shadow-md border border-gray-200"
+                className="flex shrink-0 items-center gap-2 px-4 py-2 bg-white text-gray-700 rounded-lg hover:bg-gray-100 transition-colors shadow-md border border-gray-200 whitespace-nowrap"
                 title="Customize which panels are visible"
               >
                 <Settings className="w-4 h-4" />
@@ -325,7 +358,7 @@ export default function App() {
               </button>
               <button
                 onClick={() => setShowPasswordChange(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-white text-gray-700 rounded-lg hover:bg-gray-100 transition-colors shadow-md border border-gray-200"
+                className="flex shrink-0 items-center gap-2 px-4 py-2 bg-white text-gray-700 rounded-lg hover:bg-gray-100 transition-colors shadow-md border border-gray-200 whitespace-nowrap"
                 title="Change master password"
               >
                 <Lock className="w-4 h-4" />
@@ -333,7 +366,7 @@ export default function App() {
               </button>
               <button
                 onClick={() => setActiveModal('backup')}
-                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 transition-colors shadow-md"
+                className="flex shrink-0 items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 transition-colors shadow-md whitespace-nowrap"
                 title="Backup & Restore your encrypted data"
               >
                 <HardDrive className="w-4 h-4" />

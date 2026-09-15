@@ -1,9 +1,27 @@
 export const SEASONAL_THEMES = {
   winter: {
-    appBackground: 'bg-gradient-to-br from-slate-100 via-sky-50 to-blue-100',
-    panelBackdrop: 'bg-slate-900/40',
-    panelSurface: 'bg-slate-50',
-    loadingAccent: 'border-sky-600',
+    appBackground: 'bg-gradient-to-br from-slate-200 via-sky-100 to-blue-200',
+    panelBackdrop: 'rgba(15, 23, 42, 0.4)',
+    panelSurface: '#f8fafc',
+    loadingAccent: '#0284c7',
+  },
+  spring: {
+    appBackground: 'bg-gradient-to-br from-emerald-200 via-lime-100 to-green-200',
+    panelBackdrop: 'rgba(20, 83, 45, 0.38)',
+    panelSurface: '#f0fdf4',
+    loadingAccent: '#16a34a',
+  },
+  summer: {
+    appBackground: 'bg-gradient-to-br from-sky-200 via-cyan-100 to-amber-200',
+    panelBackdrop: 'rgba(8, 47, 73, 0.38)',
+    panelSurface: '#eff6ff',
+    loadingAccent: '#0891b2',
+  },
+  autumn: {
+    appBackground: 'bg-gradient-to-br from-amber-200 via-orange-100 to-rose-200',
+    panelBackdrop: 'rgba(67, 20, 7, 0.42)',
+    panelSurface: '#fff7ed',
+    loadingAccent: '#d97706',
   },
 } as const;
 

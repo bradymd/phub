@@ -1,7 +1,6 @@
 import { ReactNode } from 'react';
 import { Edit2, Trash, Download, Eye, EyeOff, FileText, X, ChevronDown, ChevronUp, Search, Grid3x3, List, Plus } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { seasonalTheme } from '../../config/seasonal-themes';
 
 // =============================================================================
 // Shared Panel Components
@@ -413,10 +412,13 @@ interface PanelFrameProps {
   surfaceClassName?: string;
 }
 
-export function PanelFrame({ children, surfaceClassName = seasonalTheme.panelSurface }: PanelFrameProps) {
+export function PanelFrame({ children, surfaceClassName }: PanelFrameProps) {
   return (
-    <div className={`fixed inset-0 ${seasonalTheme.panelBackdrop} z-50 overflow-hidden`}>
-      <div className={`absolute inset-2 ${surfaceClassName} rounded-2xl flex flex-col shadow-2xl overflow-hidden`}>
+    <div className="fixed inset-0 z-50 overflow-hidden" style={{ backgroundColor: 'var(--seasonal-panel-backdrop)' }}>
+      <div
+        className={`absolute inset-2 rounded-2xl flex flex-col shadow-2xl overflow-hidden ${surfaceClassName || ''}`}
+        style={surfaceClassName ? undefined : { backgroundColor: 'var(--seasonal-panel-surface)' }}
+      >
         {children}
       </div>
     </div>
@@ -431,11 +433,14 @@ interface PanelLoadingStateProps {
   accentClassName?: string;
 }
 
-export function PanelLoadingState({ message, accentClassName = seasonalTheme.loadingAccent }: PanelLoadingStateProps) {
+export function PanelLoadingState({ message, accentClassName }: PanelLoadingStateProps) {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-2xl p-8 text-center">
-        <div className={`animate-spin rounded-full h-12 w-12 border-b-2 ${accentClassName} mx-auto mb-4`}></div>
+      <div className="rounded-2xl p-8 text-center" style={{ backgroundColor: 'var(--seasonal-panel-surface)' }}>
+        <div
+          className={`animate-spin rounded-full h-12 w-12 border-b-2 mx-auto mb-4 ${accentClassName || ''}`}
+          style={accentClassName ? undefined : { borderBottomColor: 'var(--seasonal-loading-accent)' }}
+        ></div>
         <p className="text-gray-600">{message}</p>
       </div>
     </div>
