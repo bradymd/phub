@@ -159,8 +159,8 @@ export function ContactsManagerSecure({ onClose }: ContactsManagerSecureProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
+      <div className="absolute inset-2 bg-white rounded-2xl overflow-hidden flex flex-col shadow-2xl">
         <PanelBanner
           title="Contacts"
           subtitle="Manage your personal and professional contacts"

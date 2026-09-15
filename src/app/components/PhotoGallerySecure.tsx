@@ -114,8 +114,8 @@ export function PhotoGallerySecure({ onClose }: PhotoGallerySecureProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
+      <div className="absolute inset-2 bg-white rounded-2xl overflow-hidden flex flex-col shadow-2xl">
         <div className="p-6 border-b border-gray-200 bg-gradient-to-r from-purple-50 to-pink-50">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
