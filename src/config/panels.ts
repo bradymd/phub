@@ -7,7 +7,7 @@
  * To add a new panel:
  * 1. Create the component in src/app/components/
  * 2. Add entry here with appropriate metadata
- * 3. Import and render in App.tsx
+ * 3. Add the runtime loader in src/app/panel-loaders.ts
  */
 
 import {

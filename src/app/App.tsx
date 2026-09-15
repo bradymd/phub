@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import {
   Brain,
   LayoutDashboard,
@@ -15,27 +15,10 @@ import {
   EyeOff,
   Search,
 } from 'lucide-react';
-import { panels, getPanelGroups, getDefaultVisiblePanels, PanelId } from '../config/panels';
+import { panels, getPanelGroups, getDefaultVisiblePanels } from '../config/panels';
+import { panelLoaders, PanelModalId } from './panel-loaders';
 import { CategoryCard } from './components/CategoryCard';
 import { CategoriesWithReminders } from './components/CategoriesWithReminders';
-import { DocumentManagerSecure } from './components/DocumentManagerSecure';
-import { FinanceManagerSecure } from './components/FinanceManagerSecure';
-import { FilesManagerSecure } from './components/FilesManagerSecure';
-import { ContactsManagerSecure } from './components/ContactsManagerSecure';
-import { VirtualHighStreetSecure } from './components/VirtualHighStreetSecure';
-import { AIOverview } from './components/AIOverview';
-import { EmploymentManagerSecure } from './components/EmploymentManagerSecure';
-import { EducationManagerSecure } from './components/EducationManagerSecure';
-import { CertificateManagerSecure } from './components/CertificateManagerSecure';
-import { VehicleManagerSecure } from './components/vehicles/VehicleManagerSecure';
-import { PropertyManagerSecure } from './components/PropertyManagerSecure';
-import { KakeiboManagerSecure } from './components/KakeiboManagerSecure';
-import { MedicalHistoryManagerSecure } from './components/MedicalHistoryManagerSecure';
-import { DentalManagerSecure } from './components/DentalManagerSecure';
-import { PetsManagerSecure } from './components/PetsManagerSecure';
-import { HolidayPlansManagerSecure } from './components/HolidayPlansManagerSecure';
-import { PensionManagerSecure } from './components/PensionManagerSecure';
-import { BudgetManagerSecure } from './components/BudgetManagerSecure';
 import MasterPasswordSetup from './components/MasterPasswordSetup';
 import MasterPasswordUnlock from './components/MasterPasswordUnlock';
 import { StorageProvider, useChangePassword } from '../contexts/StorageContext';
@@ -45,7 +28,18 @@ import { PasswordChangeModal } from './components/PasswordChangeModal';
 import { UpdateNotification } from './components/UpdateNotification';
 import { IntegrityBanner } from './components/IntegrityBanner';
 
-type ModalType = PanelId | 'ai' | 'backup' | null;
+type ModalType = PanelModalId | null;
+
+function PanelLoadingOverlay() {
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+      <div className="bg-white rounded-xl p-8 shadow-2xl">
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mx-auto"></div>
+        <p className="mt-4 text-gray-600">Loading panel...</p>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -319,6 +313,7 @@ export default function App() {
       panel.tags?.some(tag => tag.toLowerCase().includes(search))
     );
   });
+  const ActivePanel = activeModal ? panelLoaders[activeModal] : null;
 
   return (
     <StorageProvider masterPassword={masterPassword}>
@@ -438,60 +433,10 @@ export default function App() {
         </div>
       </div>
 
-      {/* Modals */}
-      {activeModal === 'certificates' && (
-        <CertificateManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'education' && (
-        <EducationManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'health' && (
-        <MedicalHistoryManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'dental' && (
-        <DentalManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'finance' && (
-        <FinanceManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'pensions' && (
-        <PensionManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'budget' && (
-        <BudgetManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'kakeibo' && (
-        <KakeiboManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'vehicles' && (
-        <VehicleManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'property' && (
-        <PropertyManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'files' && (
-        <FilesManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'contacts' && (
-        <ContactsManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'websites' && (
-        <VirtualHighStreetSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'pets' && (
-        <PetsManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'holidayplans' && (
-        <HolidayPlansManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'ai' && (
-        <AIOverview onClose={handleModalClose} />
-      )}
-      {activeModal === 'employment' && (
-        <EmploymentManagerSecure onClose={handleModalClose} />
-      )}
-      {activeModal === 'backup' && (
-        <BackupManager onClose={handleModalClose} />
+      {ActivePanel && (
+        <Suspense fallback={<PanelLoadingOverlay />}>
+          <ActivePanel onClose={handleModalClose} />
+        </Suspense>
       )}
       {showPasswordChange && (
         <PasswordChangeModal
