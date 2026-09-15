@@ -291,9 +291,13 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   };
 
   const getFileIcon = (fileType: string) => {
-    if (fileType.startsWith('image/')) return <ImageIcon className="w-6 h-6 text-purple-600" />;
-    if (fileType === 'application/pdf') return <FileText className="w-6 h-6 text-red-600" />;
-    return <File className="w-6 h-6 text-gray-600" />;
+    if (fileType.startsWith('image/')) {
+      return <div className="p-2 rounded-lg bg-purple-100"><ImageIcon className="w-6 h-6 text-purple-700" /></div>;
+    }
+    if (fileType === 'application/pdf') {
+      return <div className="p-2 rounded-lg bg-red-100"><FileText className="w-6 h-6 text-red-700" /></div>;
+    }
+    return <div className="p-2 rounded-lg bg-slate-200"><File className="w-6 h-6 text-slate-700" /></div>;
   };
 
   const filteredFiles = files.filter(file => {
