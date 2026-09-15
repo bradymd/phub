@@ -6,7 +6,7 @@ import { DocumentReference } from '../../../services/document-service';
 import { printRecord, formatCurrency } from '../../../utils/print';
 import { formatDateUK, isPastDate, isDueSoon } from '../../../utils/dates';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../../utils/blob';
-import { PanelBanner } from '../../../components/ui/PanelParts';
+import { PanelBanner, PanelFrame } from '../../../components/ui/PanelParts';
 import {
   MOTRecord,
   ServiceEntry,
@@ -511,8 +511,7 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl shadow-2xl flex flex-col">
+    <PanelFrame>
         {/* Header */}
         <PanelBanner
           title="Vehicles"
@@ -1020,8 +1019,6 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
             </div>
           )}
         </div>
-      </div>
-
       {/* Edit Modal */}
       {editingVehicle && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -2644,6 +2641,6 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
           </div>
         </div>
       )}
-    </div>
+    </PanelFrame>
   );
 }

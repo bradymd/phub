@@ -409,12 +409,13 @@ export function PanelHeader({ title, icon: Icon, onClose, actions }: PanelHeader
 // -----------------------------------------------------------------------------
 interface PanelFrameProps {
   children: ReactNode;
+  surfaceClassName?: string;
 }
 
-export function PanelFrame({ children }: PanelFrameProps) {
+export function PanelFrame({ children, surfaceClassName = 'bg-white' }: PanelFrameProps) {
   return (
     <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-white rounded-2xl flex flex-col shadow-2xl overflow-hidden">
+      <div className={`absolute inset-2 ${surfaceClassName} rounded-2xl flex flex-col shadow-2xl overflow-hidden`}>
         {children}
       </div>
     </div>

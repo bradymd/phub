@@ -8,7 +8,7 @@ import { useStorage, useDocumentService } from '../../contexts/StorageContext';
 import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import {
-  PanelBanner, RowActions, TypeBadge, DocumentChip, Card, SectionHeader,
+  PanelBanner, PanelFrame, RowActions, TypeBadge, DocumentChip, Card, SectionHeader,
   EmptyState, FormField, AddButton, SearchInput, DetailRow, ListRow
 } from '../../components/ui/PanelParts';
 import { formatDateLong as formatDateUK } from '../../utils/dates';
@@ -852,8 +852,7 @@ export function HolidayPlansManagerSecure({ onClose }: HolidayPlansManagerSecure
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 overflow-hidden">
-      <div className="absolute inset-2 bg-gradient-to-br from-slate-50 to-blue-50 rounded-2xl flex flex-col shadow-2xl overflow-hidden">
+    <PanelFrame surfaceClassName="bg-gradient-to-br from-slate-50 to-blue-50">
         <PanelBanner
           title="Holiday Plans"
           subtitle="Plan trips: travellers, travel, stays, hire cars and itineraries"
@@ -2626,7 +2625,6 @@ export function HolidayPlansManagerSecure({ onClose }: HolidayPlansManagerSecure
         )}
           </div>
         </div>
-      </div>
-    </div>
+    </PanelFrame>
   );
 }
