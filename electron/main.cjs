@@ -11,6 +11,12 @@ const fsSync = require('fs');
 const os = require('os');
 const archiver = require('archiver');
 const yauzl = require('yauzl');
+const {
+  assertSelectedPath,
+  atomicWriteFile,
+  rememberSelectedPath,
+  safeJoin,
+} = require('./ipc-utils.cjs');
 
 // Wrap console methods to prevent EPIPE errors
 const originalConsoleWarn = console.warn;
@@ -70,56 +76,8 @@ const documentsDir = path.join(os.homedir(), 'Documents');
 // Master key file location
 const masterKeyFile = path.join(hubDir, '.master.key');
 
-/**
- * Join a renderer-supplied relative path onto a trusted base directory and
- * guarantee the result stays inside that base. Prevents path-traversal
- * (e.g. "../../.ssh/id_rsa") from a compromised renderer escaping the data
- * and documents directories. Throws if the path would escape.
- */
-function safeJoin(baseDir, relativePath) {
-  const resolvedBase = path.resolve(baseDir);
-  const target = path.resolve(resolvedBase, relativePath || '');
-  if (target !== resolvedBase && !target.startsWith(resolvedBase + path.sep)) {
-    throw new Error('Path escapes allowed directory');
-  }
-  return target;
-}
-
-async function atomicWriteFile(targetPath, content, encoding) {
-  const dir = path.dirname(targetPath);
-  await fs.mkdir(dir, { recursive: true });
-  const tempPath = path.join(
-    dir,
-    `.${path.basename(targetPath)}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`
-  );
-
-  try {
-    await fs.writeFile(tempPath, content, encoding);
-    await fs.rename(tempPath, targetPath);
-  } catch (err) {
-    try {
-      await fs.unlink(tempPath);
-    } catch {}
-    throw err;
-  }
-}
-
 const selectedReadPaths = new Set();
 const selectedWritePaths = new Set();
-
-function rememberSelectedPath(filePath, grantSet) {
-  if (filePath) {
-    grantSet.add(path.resolve(filePath));
-  }
-}
-
-function assertSelectedPath(filePath, grantSet) {
-  const resolved = path.resolve(filePath || '');
-  if (!grantSet.has(resolved)) {
-    throw new Error('File path was not selected in this session');
-  }
-  return resolved;
-}
 
 // Create main window
 function createWindow() {
