@@ -1,5 +1,5 @@
 import { webcrypto } from 'node:crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decrypt, encrypt } from '../utils/crypto';
 import { LocalStorageService } from './storage';
 import { STORAGE_KEYS } from './storage-keys';
@@ -23,9 +23,9 @@ function createLocalStorageMock() {
   };
 }
 
-function createMasterKeyString(): string {
+function createMasterKeyString(fill = 7): string {
   const key = new Uint8Array(32);
-  key.fill(7);
+  key.fill(fill);
   return btoa(String.fromCharCode(...key));
 }
 
@@ -35,7 +35,10 @@ describe('LocalStorageService', () => {
   beforeEach(() => {
     vi.stubGlobal('crypto', webcrypto);
     vi.stubGlobal('localStorage', createLocalStorageMock());
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   it('saves data with schema metadata and reads the item array back', async () => {
     const mutations: string[] = [];
@@ -69,6 +72,15 @@ describe('LocalStorageService', () => {
     localStorage.setItem('contacts_encrypted', JSON.stringify(encryptedBlob));
 
     await expect(storage.get('contacts')).resolves.toEqual(legacyContacts);
+  });
+
+  it('surfaces unreadable encrypted data instead of treating it as an empty collection', async () => {
+    const storage = new LocalStorageService(masterKey);
+    const wrongKey = createMasterKeyString(9);
+    const encryptedBlob = await encrypt(JSON.stringify([{ id: 'contact-1' }]), wrongKey);
+    localStorage.setItem('contacts_encrypted', JSON.stringify(encryptedBlob));
+
+    await expect(storage.get('contacts')).rejects.toThrow('Unable to read encrypted data for contacts');
   });
 
   it('notifies once for each successful write-style mutation', async () => {

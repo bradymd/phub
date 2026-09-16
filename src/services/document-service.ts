@@ -23,7 +23,7 @@ export interface DocumentReference {
   size: number;
 }
 
-export type DocumentCategory = 'medical' | 'education' | 'certificates' | 'pets' | 'dental' | 'holiday_plans';
+export type DocumentCategory = 'medical' | 'education' | 'certificates' | 'pets' | 'dental' | 'holiday_plans' | 'files';
 export type DocumentMutationCallback = (category: DocumentCategory, encryptedPath: string) => void;
 
 export class DocumentService {
@@ -43,7 +43,7 @@ export class DocumentService {
   // Ensure all document directories exist
   private async ensureDocumentDirectories(): Promise<void> {
     try {
-      const categories: DocumentCategory[] = ['medical', 'education', 'certificates', 'pets', 'dental', 'holiday_plans'];
+      const categories: DocumentCategory[] = ['medical', 'education', 'certificates', 'pets', 'dental', 'holiday_plans', 'files'];
 
       for (const category of categories) {
         const dir = `${this.documentsBaseDir}/${category}`;
@@ -71,8 +71,11 @@ export class DocumentService {
   }
 
   // Generate unique document ID
-  private generateDocId(): string {
-    return `doc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  private generateDocId(stableId?: string): string {
+    if (stableId && !/^[a-z0-9_-]{1,100}$/i.test(stableId)) {
+      throw new Error('Invalid stable document ID');
+    }
+    return stableId || `doc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
   }
 
   // Get file extension from MIME type
@@ -193,7 +196,8 @@ export class DocumentService {
     category: DocumentCategory,
     filename: string,
     dataUrl: string,
-    uploadDate: string = new Date().toISOString()
+    uploadDate: string = new Date().toISOString(),
+    stableId?: string,
   ): Promise<DocumentReference> {
     try {
       await this.ensureDocumentDirectories();
@@ -203,7 +207,7 @@ export class DocumentService {
       const extension = this.getExtension(mimeType);
 
       // Generate unique ID and path
-      const docId = this.generateDocId();
+      const docId = this.generateDocId(stableId);
       const encryptedFilename = `${docId}.${extension}.encrypted`;
       const filePath = `${this.documentsBaseDir}/${category}/${encryptedFilename}`;
 
@@ -295,6 +299,13 @@ export class DocumentService {
       console.warn(`Failed to load thumbnail ${thumbnailPath}:`, err);
       return undefined;
     }
+  }
+
+  async getCategoryStorageBytes(category: DocumentCategory): Promise<number | null> {
+    if (!isElectron || !window.electronAPI?.docs.listDir) return null;
+    const result = await window.electronAPI.docs.listDir(`${this.documentsBaseDir}/${category}`);
+    if (!result.success) throw new Error(result.error || `Failed to inspect ${category} storage`);
+    return (result.files || []).reduce((total, file) => total + file.size, 0);
   }
 
   /**

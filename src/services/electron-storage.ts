@@ -80,12 +80,11 @@ export class ElectronStorageService implements StorageService {
           if (Array.isArray(data)) {
             return data;
           } else {
-            console.error(`Blob for ${key} is not an array:`, typeof data);
-            return [];
+            throw new Error(`Encrypted data for ${key} is not an array`);
           }
         } catch (err) {
           console.error(`Failed to decrypt blob for ${key}:`, err);
-          return [];
+          throw new Error(`Unable to read encrypted data for ${key}`);
         }
       }
 
@@ -97,6 +96,7 @@ export class ElectronStorageService implements StorageService {
           decryptedItems.push(JSON.parse(decryptedJson));
         } catch (err) {
           console.error(`Failed to decrypt item in ${key}:`, err);
+          throw new Error(`Unable to read an encrypted item in ${key}`);
         }
       }
 

@@ -17,7 +17,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     writeTextFile: (filePath, content) => ipcRenderer.invoke('fs:writeTextFile', filePath, content),
     remove: (filePath) => ipcRenderer.invoke('fs:remove', filePath),
     readSelectedTextFile: (filePath) => ipcRenderer.invoke('fs:readSelectedTextFile', filePath),
-    writeSelectedTextFile: (filePath, content) => ipcRenderer.invoke('fs:writeSelectedTextFile', filePath, content)
+    writeSelectedTextFile: (filePath, content) => ipcRenderer.invoke('fs:writeSelectedTextFile', filePath, content),
+    writeSelectedBinaryFile: (filePath, content) => ipcRenderer.invoke('fs:writeSelectedBinaryFile', filePath, content)
   },
   docs: {
     exists: (relativePath) => ipcRenderer.invoke('docs:exists', relativePath),

@@ -558,6 +558,21 @@ ipcMain.handle('fs:writeSelectedTextFile', async (event, filePath, content) => {
   }
 });
 
+// Write decrypted document bytes only to a path selected in this session.
+ipcMain.handle('fs:writeSelectedBinaryFile', async (event, filePath, content) => {
+  try {
+    const selectedPath = assertSelectedPath(filePath, selectedWritePaths);
+    if (!(content instanceof Uint8Array)) {
+      throw new Error('Invalid binary file content');
+    }
+    await atomicWriteFile(selectedPath, Buffer.from(content));
+    return { success: true };
+  } catch (err) {
+    console.error('Failed to write downloaded file:', err);
+    return { success: false, error: err.message };
+  }
+});
+
 // Document directory operations (relative to ~/Documents/PersonalHub/)
 
 // Check if document file/directory exists

@@ -43,4 +43,14 @@ describe('Electron IPC utilities', () => {
     const files = await readdir(dir);
     expect(files).toEqual(['contacts.encrypted.json']);
   });
+
+  it('writes binary file bytes without text encoding changes', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'phub-binary-'));
+    const target = path.join(dir, 'photo.jpg');
+    const original = Buffer.from([0, 1, 127, 128, 255]);
+
+    await atomicWriteFile(target, original);
+
+    await expect(readFile(target)).resolves.toEqual(original);
+  });
 });

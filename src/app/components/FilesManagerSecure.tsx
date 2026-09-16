@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
-import { X, Plus, Trash, FolderPlus, Upload, FileText, Image as ImageIcon, Key, Edit, Search, File, AlertTriangle, HardDrive, ArrowUp, ArrowDown } from 'lucide-react';
-import { useStorage } from '../../contexts/StorageContext';
+import { useState, useEffect, useRef } from 'react';
+import { X, Plus, Trash, FolderPlus, Upload, FileText, Image as ImageIcon, Key, Edit, Search, File, AlertTriangle, HardDrive, ArrowUp, ArrowDown, Download } from 'lucide-react';
+import { useDocumentService, useStorage } from '../../contexts/StorageContext';
 import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 import { PdfJsViewer } from './PdfJsViewer';
 import { formatDateTime } from '../../utils/locale';
 import { sortStoredFiles } from './file-sorting';
+import { migrateLegacyFiles } from './file-migration';
+import type { DocumentReference, DocumentService } from '../../services/document-service';
 
 interface StoredFile {
   id: string;
@@ -16,6 +18,7 @@ interface StoredFile {
   fileType: string;
   fileData?: string;
   thumbnail?: string;
+  documentRef?: DocumentReference;
 }
 
 interface Category {
@@ -50,7 +53,9 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   const storage = useStorage();
+  const documentService = useDocumentService();
   const [files, setFiles] = useState<StoredFile[]>([]);
+  const [storedBytes, setStoredBytes] = useState<number | null>(null);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -58,8 +63,12 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   const [showEditForm, setShowEditForm] = useState(false);
   const [editingFile, setEditingFile] = useState<StoredFile | null>(null);
   const [viewingFile, setViewingFile] = useState<StoredFile | null>(null);
+  const [viewingFileData, setViewingFileData] = useState<string | null>(null);
+  const [isLoadingViewedFile, setIsLoadingViewedFile] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [migrationProgress, setMigrationProgress] = useState<{ completed: number; total: number } | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'date' | 'name'>('date');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
@@ -69,6 +78,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   const [newFileDescription, setNewFileDescription] = useState('');
   const [newFileCategory, setNewFileCategory] = useState('misc');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const thumbnailCache = useRef(new Map<string, Promise<string | undefined>>());
 
   // New category form
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -88,8 +98,27 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
     try {
       setIsLoading(true);
       setError('');
-      const filesData = await storage.get<StoredFile>('user_files');
+      const storedFiles = await storage.get<StoredFile>('user_files');
+      const filesToMigrate = storedFiles.filter(file => !!file.fileData).length;
+      setMigrationProgress(filesToMigrate > 0 ? { completed: 0, total: filesToMigrate } : null);
+      const filesData = await migrateLegacyFiles(
+        storedFiles,
+        (file, stableId) => documentService.saveDocument('files', file.name, file.fileData!, file.uploadDate, stableId),
+        async (file, ref) => {
+          const restoredData = await documentService.loadDocument('files', ref);
+          if (restoredData !== file.fileData) throw new Error(`Verification failed for ${file.name}`);
+        },
+        migratedFiles => storage.save('user_files', migratedFiles),
+        (completed, total) => setMigrationProgress({ completed, total }),
+      );
+      setMigrationProgress(null);
       setFiles(filesData);
+      try {
+        setStoredBytes(await documentService.getCategoryStorageBytes('files'));
+      } catch (err) {
+        setStoredBytes(null);
+        console.warn('Could not determine My Files disk usage:', err);
+      }
 
       // Load categories
       const categoriesData = await storage.get<Category>('file_categories');
@@ -102,7 +131,8 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
         }
       }
     } catch (err) {
-      setError('Failed to load files');
+      setMigrationProgress(null);
+      setError(`Failed to load files: ${err instanceof Error ? err.message : 'Unknown error'}`);
       console.error(err);
     } finally {
       setIsLoading(false);
@@ -130,48 +160,6 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
     });
   };
 
-  const createThumbnail = (file: File): Promise<string | undefined> => {
-    return new Promise((resolve) => {
-      if (!file.type.startsWith('image/')) {
-        resolve(undefined);
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const maxSize = 200;
-          let width = img.width;
-          let height = img.height;
-
-          if (width > height) {
-            if (width > maxSize) {
-              height *= maxSize / width;
-              width = maxSize;
-            }
-          } else {
-            if (height > maxSize) {
-              width *= maxSize / height;
-              height = maxSize;
-            }
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx?.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', 0.7));
-        };
-        img.onerror = () => resolve(undefined);
-        img.src = e.target?.result as string;
-      };
-      reader.onerror = () => resolve(undefined);
-      reader.readAsDataURL(file);
-    });
-  };
-
   const addFile = async () => {
     if (!selectedFile) {
       setError('Please select a file');
@@ -185,24 +173,30 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
 
     try {
       setError('');
+      setNotice('');
       setIsLoading(true);
 
       const fileData = await readFileAsBase64(selectedFile);
-      const thumbnail = await createThumbnail(selectedFile);
+      const uploadDate = new Date().toISOString();
+      const documentRef = await documentService.saveDocument('files', selectedFile.name, fileData, uploadDate);
 
       const newFile: StoredFile = {
         id: Date.now().toString(),
         name: newFileName || selectedFile.name,
         description: newFileDescription,
         category: newFileCategory,
-        uploadDate: new Date().toISOString(),
+        uploadDate,
         size: selectedFile.size,
         fileType: selectedFile.type,
-        fileData,
-        thumbnail
+        documentRef
       };
 
-      await storage.add('user_files', newFile);
+      try {
+        await storage.add('user_files', newFile);
+      } catch (err) {
+        await documentService.deleteDocument('files', documentRef);
+        throw err;
+      }
       await loadData();
 
       // Reset form
@@ -238,11 +232,99 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
 
     try {
       setError('');
+      const file = files.find(item => item.id === id);
       await storage.delete('user_files', id);
+      setFiles(current => current.filter(item => item.id !== id));
+      if (file?.documentRef) {
+        try {
+          await documentService.deleteDocument('files', file.documentRef);
+        } catch (err) {
+          console.error('Failed to remove encrypted file after deleting its metadata:', err);
+          await loadData();
+          setError('The file was removed from My Files, but its encrypted copy could not be deleted. Check Data Integrity in Backup & Restore.');
+          return;
+        }
+      }
       await loadData();
     } catch (err) {
       setError('Failed to delete file');
       console.error(err);
+    }
+  };
+
+  const openFile = async (file: StoredFile) => {
+    setViewingFile(file);
+    setViewingFileData(null);
+    const isPreviewable = file.fileType.startsWith('image/') || file.fileType === 'application/pdf';
+    if (!isPreviewable) {
+      setIsLoadingViewedFile(false);
+      return;
+    }
+
+    setIsLoadingViewedFile(true);
+    try {
+      const data = file.documentRef
+        ? await documentService.loadDocument('files', file.documentRef)
+        : file.fileData;
+      if (!data) throw new Error('This file has no stored content');
+      setViewingFileData(data);
+    } catch (err) {
+      setError(`Could not open ${file.name}: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      setViewingFile(null);
+    } finally {
+      setIsLoadingViewedFile(false);
+    }
+  };
+
+  const downloadFile = async (file: StoredFile) => {
+    try {
+      setError('');
+      setNotice('');
+      const dataUrl = file.documentRef
+        ? await documentService.loadDocument('files', file.documentRef)
+        : file.fileData;
+      if (!dataUrl) throw new Error('This file has no stored content');
+
+      const [header, base64] = dataUrl.split(',', 2);
+      if (!base64) throw new Error('The stored file has an invalid data format');
+      const mimeType = header.match(/^data:([^;]+)/)?.[1] || file.fileType || 'application/octet-stream';
+      const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+      const downloadName = file.name.replace(/[\\/]/g, '_') || 'download';
+      const downloadInBrowser = () => {
+        const blob = new Blob([bytes], { type: mimeType });
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = downloadName;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      };
+
+      if (window.electronAPI?.dialog.save && window.electronAPI.fs.writeSelectedBinaryFile) {
+        const extension = downloadName.includes('.') ? downloadName.split('.').pop() : undefined;
+        const dialogResult = await window.electronAPI.dialog.save({
+          defaultPath: downloadName,
+          filters: extension ? [{ name: `${extension.toUpperCase()} file`, extensions: [extension] }] : undefined,
+        });
+        if (!dialogResult.filePath) {
+          if (dialogResult.error) throw new Error(dialogResult.error);
+          return;
+        }
+        try {
+          const result = await window.electronAPI.fs.writeSelectedBinaryFile(dialogResult.filePath, bytes);
+          if (!result.success) throw new Error(result.error || 'Failed to save file');
+        } catch (err) {
+          if (String(err).includes('No handler registered')) {
+            throw new Error('Please close and restart PersonalHub to finish downloading this file');
+          }
+          throw err;
+        }
+      } else {
+        downloadInBrowser();
+      }
+      setNotice(`Downloaded ${file.name}`);
+    } catch (err) {
+      setError(`Could not download ${file.name}: ${err instanceof Error ? err.message : 'Unknown error'}`);
     }
   };
 
@@ -330,14 +412,19 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   const filteredFiles = sortStoredFiles(matchingFiles, sortBy, sortDirection);
 
   const totalStorage = getTotalStorage();
-  const storageWarning = totalStorage > STORAGE_WARNING_THRESHOLD;
+  const measuredStorage = storedBytes ?? totalStorage;
+  const storageWarning = measuredStorage > STORAGE_WARNING_THRESHOLD;
 
   if (isLoading && files.length === 0) {
     return (
       <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
         <div className="bg-white rounded-2xl p-8 text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading your files...</p>
+          <p className="text-gray-600">
+            {migrationProgress
+              ? `Moving your files to secure storage... ${migrationProgress.completed} of ${migrationProgress.total}`
+              : 'Loading your files...'}
+          </p>
         </div>
       </div>
     );
@@ -356,23 +443,24 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
             <p className="text-sm text-gray-400">{viewingFile.description}</p>
           </div>
           <button
-            onClick={() => setViewingFile(null)}
+            onClick={() => { setViewingFile(null); setViewingFileData(null); }}
             className="p-2 hover:bg-white/20 rounded-lg transition-colors"
           >
             <X className="w-6 h-6 text-white" />
           </button>
         </div>
         <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
-          {isImage && viewingFile.fileData && (
+          {isLoadingViewedFile && <p className="text-white">Loading file...</p>}
+          {isImage && viewingFileData && (
             <img
-              src={viewingFile.fileData}
+              src={viewingFileData}
               alt={viewingFile.name}
               className="max-w-full max-h-full object-contain rounded-lg shadow-lg"
             />
           )}
-          {isPdf && viewingFile.fileData && (
+          {isPdf && viewingFileData && (
             <div className="w-full h-full">
-              <PdfJsViewer src={viewingFile.fileData} title={viewingFile.name} />
+              <PdfJsViewer src={viewingFileData} title={viewingFile.name} />
             </div>
           )}
           {!isImage && !isPdf && (
@@ -402,7 +490,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
         <div className="px-6 py-2 border-b border-gray-200 bg-gray-50 flex items-center gap-2 text-sm">
           <HardDrive className={`w-4 h-4 ${storageWarning ? 'text-amber-600' : 'text-gray-500'}`} />
           <span className={storageWarning ? 'text-amber-600' : 'text-gray-500'}>
-            {formatFileSize(totalStorage)} used
+            {formatFileSize(measuredStorage)} {storedBytes === null ? 'original file sizes' : 'stored on disk'}
           </span>
           {storageWarning && (
             <span className="flex items-center gap-1 text-amber-600">
@@ -415,6 +503,11 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
         {error && (
           <div className="mx-6 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
             {error}
+          </div>
+        )}
+        {notice && (
+          <div role="status" className="mx-6 mt-4 p-3 bg-green-50 border border-green-200 rounded-lg text-green-800 text-sm">
+            {notice}
           </div>
         )}
 
@@ -697,7 +790,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
 
           {/* Files grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3">
-            {filteredFiles.length === 0 ? (
+            {error ? null : filteredFiles.length === 0 ? (
               <div className="col-span-full text-center py-12 text-gray-400">
                 <FolderPlus className="w-12 h-12 mx-auto mb-3 opacity-50" />
                 <p>{selectedCategory ? 'No files in this category' : 'No files yet'}</p>
@@ -712,20 +805,15 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                   <div
                     key={file.id}
                     className={`group relative rounded-lg overflow-hidden aspect-[4/3] border shadow-sm cursor-pointer hover:-translate-y-0.5 hover:shadow-md hover:ring-2 hover:ring-purple-400 focus-within:ring-2 focus-within:ring-purple-500 transition-all ${getFileCardTone(file.fileType)}`}
-                    onClick={() => setViewingFile(file)}
+                    onClick={() => openFile(file)}
                   >
                     {/* Thumbnail or icon */}
-                    {isImage && file.thumbnail ? (
-                      <img
-                        src={file.thumbnail}
-                        alt={file.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-white/50">
-                        {getFileIcon(file.fileType)}
-                      </div>
-                    )}
+                    <FileThumbnail
+                      file={file}
+                      documentService={documentService}
+                      cache={thumbnailCache.current}
+                      fallback={getFileIcon(file.fileType)}
+                    />
 
                     {/* Persistent file caption */}
                     <div className="absolute bottom-0 left-0 right-0 p-2 bg-white/90 border-t border-gray-200 transition-opacity group-hover:opacity-0">
@@ -759,6 +847,14 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                           <Edit className="w-3.5 h-3.5" />
                         </button>
                         <button
+                          onClick={(e) => { e.stopPropagation(); void downloadFile(file); }}
+                          className="p-1.5 bg-gray-700 text-white rounded-md hover:bg-gray-800 transition-colors"
+                          title="Download original file"
+                          aria-label={`Download ${file.name}`}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                        <button
                           onClick={(e) => { e.stopPropagation(); deleteFile(file.id); }}
                           className="p-1.5 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
                         >
@@ -782,5 +878,65 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
           </div>
         </div>
     </PanelFrame>
+  );
+}
+
+interface FileThumbnailProps {
+  file: StoredFile;
+  documentService: DocumentService;
+  cache: Map<string, Promise<string | undefined>>;
+  fallback: React.ReactNode;
+}
+
+function FileThumbnail({ file, documentService, cache, fallback }: FileThumbnailProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [thumbnail, setThumbnail] = useState<string | undefined>(file.thumbnail);
+
+  useEffect(() => {
+    setThumbnail(file.thumbnail);
+    if (file.thumbnail || !file.documentRef?.thumbnailPath) return;
+
+    let active = true;
+    const loadThumbnail = () => {
+      let request = cache.get(file.id);
+      if (!request) {
+        request = documentService.loadThumbnail('files', file.documentRef!.thumbnailPath!);
+        cache.set(file.id, request);
+        if (cache.size > 100) {
+          const oldestId = cache.keys().next().value;
+          if (oldestId && oldestId !== file.id) cache.delete(oldestId);
+        }
+      }
+      void request.then(value => {
+        if (active) setThumbnail(value);
+      });
+    };
+
+    const target = containerRef.current;
+    if (!target || !('IntersectionObserver' in window)) {
+      loadThumbnail();
+      return () => { active = false; };
+    }
+
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        loadThumbnail();
+      }
+    }, { rootMargin: '200px' });
+    observer.observe(target);
+
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [cache, documentService, file.documentRef, file.id, file.thumbnail]);
+
+  return (
+    <div ref={containerRef} className="w-full h-full flex items-center justify-center bg-white/50">
+      {thumbnail ? (
+        <img src={thumbnail} alt={file.name} loading="lazy" className="w-full h-full object-cover" />
+      ) : fallback}
+    </div>
   );
 }
