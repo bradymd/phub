@@ -71,6 +71,21 @@ export function needsMigration(storageKey: string, currentVersion: number): bool
 }
 
 /**
+ * Identify stored data that may be rewritten into the current format.
+ * Legacy arrays include both the original plain-array format and the older
+ * per-item encrypted envelope format, so both must trigger a pre-migration
+ * backup.
+ */
+export function needsDataMigration(storageKey: string, storedData: unknown): boolean {
+  if (Array.isArray(storedData)) return true;
+
+  if (!storedData || typeof storedData !== 'object') return false;
+
+  const schemaVersion = (storedData as Partial<VersionedData>).schemaVersion;
+  return typeof schemaVersion === 'number' && needsMigration(storageKey, schemaVersion);
+}
+
+/**
  * Run migrations on data from currentVersion to latest
  */
 export function migrateData<T>(

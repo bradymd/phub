@@ -6,7 +6,7 @@
 
 import { encrypt, decrypt } from '../utils/crypto';
 import type { StorageService, ProgressCallback, StorageMutationCallback } from './storage';
-import { unwrapAndMigrate, wrapWithVersion } from './migrations';
+import { needsDataMigration, unwrapAndMigrate, wrapWithVersion } from './migrations';
 import { STORAGE_KEYS } from './storage-keys';
 
 // Electron API type definition
@@ -18,6 +18,38 @@ export class ElectronStorageService implements StorageService {
     private onMutation?: StorageMutationCallback
   ) {
     this.ensureDataDir();
+  }
+
+  private migrationBackupPromise: Promise<void> | null = null;
+
+  /**
+   * Preserve the on-disk state before any legacy data is migrated and later
+   * saved in the current format. One backup is shared across all reads during
+   * this app session.
+   */
+  private async ensureMigrationBackup(): Promise<void> {
+    if (this.migrationBackupPromise) return this.migrationBackupPromise;
+
+    this.migrationBackupPromise = (async () => {
+      const backupApi = window.electronAPI?.backup;
+      if (!backupApi?.createAutoBackup) {
+        throw new Error('Cannot migrate legacy data without the backup service');
+      }
+
+      const result = await backupApi.createAutoBackup();
+      if (!result.success) {
+        throw new Error(result.error || 'Automatic pre-migration backup failed');
+      }
+
+      console.log('Created automatic backup before migrating legacy data');
+    })();
+
+    try {
+      await this.migrationBackupPromise;
+    } catch (err) {
+      this.migrationBackupPromise = null;
+      throw err;
+    }
   }
 
   private notifyMutation(key: string): void {
@@ -75,6 +107,9 @@ export class ElectronStorageService implements StorageService {
         try {
           const decryptedJson = await decrypt(encryptedData, this.masterPassword);
           const parsed = JSON.parse(decryptedJson);
+          if (needsDataMigration(key, parsed)) {
+            await this.ensureMigrationBackup();
+          }
           const data = unwrapAndMigrate<T>(key, parsed);
 
           if (Array.isArray(data)) {
@@ -98,6 +133,10 @@ export class ElectronStorageService implements StorageService {
           console.error(`Failed to decrypt item in ${key}:`, err);
           throw new Error(`Unable to read an encrypted item in ${key}`);
         }
+      }
+
+      if (needsDataMigration(key, decryptedItems)) {
+        await this.ensureMigrationBackup();
       }
 
       return unwrapAndMigrate<T>(key, decryptedItems);
