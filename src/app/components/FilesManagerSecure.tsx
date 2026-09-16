@@ -4,6 +4,7 @@ import { useStorage } from '../../contexts/StorageContext';
 import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 import { PdfJsViewer } from './PdfJsViewer';
 import { formatDateTime } from '../../utils/locale';
+import { sortStoredFiles } from './file-sorting';
 
 interface StoredFile {
   id: string;
@@ -319,19 +320,14 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
     return 'bg-gradient-to-br from-slate-200 to-slate-50 border-slate-300';
   };
 
-  const filteredFiles = files.filter(file => {
+  const matchingFiles = files.filter(file => {
     const matchesCategory = !selectedCategory || file.category === selectedCategory;
     const matchesSearch = !searchQuery ||
       file.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       file.description.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
-  }).sort((a, b) => {
-    const comparison = sortBy === 'name'
-      ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-      : (new Date(a.uploadDate).getTime() || 0) - (new Date(b.uploadDate).getTime() || 0);
-
-    return sortDirection === 'asc' ? comparison : -comparison;
   });
+  const filteredFiles = sortStoredFiles(matchingFiles, sortBy, sortDirection);
 
   const totalStorage = getTotalStorage();
   const storageWarning = totalStorage > STORAGE_WARNING_THRESHOLD;
