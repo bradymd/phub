@@ -18,6 +18,15 @@ const dataUrlToBlob = (dataUrl: string): Blob | null => {
   return new Blob([bytes], { type: mimeType });
 };
 
+export const dataUrlToText = (dataUrl: string): string => {
+  const match = dataUrl.match(/^data:[^,]*;base64,(.*)$/s);
+  if (!match) throw new Error('Invalid text data URL');
+  const binary = atob(match[1].replace(/\s/g, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+};
+
 /**
  * Convert a base64 data URL to a Blob URL. Falls back to returning the
  * data URL unchanged if it isn't in the expected format.

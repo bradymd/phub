@@ -56,31 +56,60 @@ export function EducationManagerSecure({ onClose }: EducationManagerSecureProps)
     loadRecords();
   }, []);
 
-  // Load thumbnails for all records that have them
+  // Load saved thumbnails and backfill supported documents from older records.
   useEffect(() => {
+    let active = true;
     async function loadThumbnails() {
       const thumbMap: Record<string, string> = {};
+      const updatedRecords = new Map<string, EducationRecord>();
       for (const record of records) {
-        if (record.documents) {
-          for (const doc of record.documents) {
-            if (doc.thumbnailPath && !thumbnails[doc.id]) {
-              try {
-                const dataUrl = await documentService.loadThumbnail('education', doc.thumbnailPath);
-                if (dataUrl) {
-                  thumbMap[doc.id] = dataUrl;
-                }
-              } catch {}
+        if (!record.documents) continue;
+        let documentsChanged = false;
+        const updatedDocs: DocumentReference[] = [];
+        for (const doc of record.documents) {
+          let currentDoc = doc;
+          const canPreview = doc.mimeType?.startsWith('image/') ||
+            doc.mimeType === 'application/pdf' || /\.(jpe?g|png|gif|webp|tif|tiff|pdf)$/i.test(doc.filename);
+
+          if (!thumbnails[doc.id] && !doc.thumbnailPath && canPreview) {
+            try {
+              currentDoc = await documentService.regenerateThumbnail('education', doc);
+              documentsChanged = true;
+            } catch (error) {
+              console.warn(`Could not create preview for ${doc.filename}:`, error);
             }
           }
+
+          updatedDocs.push(currentDoc);
+          if (!thumbnails[doc.id] && currentDoc.thumbnailPath) {
+            const dataUrl = await documentService.loadThumbnail('education', currentDoc.thumbnailPath);
+            if (dataUrl) thumbMap[doc.id] = dataUrl;
+          }
+        }
+
+        if (documentsChanged) {
+          updatedRecords.set(record.id, { ...record, documents: updatedDocs });
         }
       }
-      if (Object.keys(thumbMap).length > 0) {
+
+      for (const [recordId, updatedRecord] of updatedRecords) {
+        try {
+          await storage.update('education_records', recordId, updatedRecord);
+        } catch (error) {
+          console.warn(`Could not save document preview references for ${updatedRecord.qualification}:`, error);
+        }
+      }
+      if (active && Object.keys(thumbMap).length > 0) {
         setThumbnails(prev => ({ ...prev, ...thumbMap }));
+      }
+      if (active && updatedRecords.size > 0) {
+        setRecords(prev => prev.map(record => updatedRecords.get(record.id) ?? record));
       }
     }
     if (records.length > 0) {
-      loadThumbnails();
+      void loadThumbnails();
     }
+    return () => { active = false; };
   }, [records]);
 
   // Scroll to top when add form opens (edit is now in modal)
@@ -548,7 +577,10 @@ export function EducationManagerSecure({ onClose }: EducationManagerSecureProps)
             </div>
           ) : viewMode === 'grid' ? (
             <div className="space-y-4">
-              {filteredRecords.map((record) => (
+              {filteredRecords.map((record) => {
+                const heroDoc = record.documents?.find((doc) => thumbnails[doc.id]);
+                const otherDocs = (record.documents ?? []).filter((doc) => doc.id !== heroDoc?.id);
+                return (
                 <div
                   key={record.id}
                   onClick={() => setViewingDetails(record)}
@@ -558,18 +590,31 @@ export function EducationManagerSecure({ onClose }: EducationManagerSecureProps)
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex-1">
                         <div className="flex items-start gap-3">
-                          <div className="p-3 bg-purple-100 text-purple-600 rounded-lg">
-                            <GraduationCap className="w-6 h-6" />
-                          </div>
+                          {heroDoc ? (
+                            <img
+                              src={thumbnails[heroDoc.id]}
+                              alt={heroDoc.filename}
+                              title={heroDoc.filename}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                viewFile(heroDoc);
+                              }}
+                              className="w-24 h-auto rounded-lg shadow-md border border-gray-200 object-cover cursor-pointer hover:shadow-lg transition-shadow"
+                            />
+                          ) : (
+                            <div className="p-3 bg-purple-100 text-purple-600 rounded-lg">
+                              <GraduationCap className="w-6 h-6" />
+                            </div>
+                          )}
                           <div className="flex-1">
                             <h3 className="text-gray-900 mb-1">{record.qualification}</h3>
                             <p className="text-gray-700 mb-2">{record.institution}</p>
 
-                            {/* Display documents with thumbnails */}
-                            {record.documents && record.documents.length > 0 && (
+                            {/* Remaining documents (first thumbnail is shown in the icon slot) */}
+                            {otherDocs.length > 0 && (
                               <div className="mb-2">
                                 <div className="flex flex-wrap gap-2">
-                                  {record.documents.map((doc, idx) => (
+                                  {otherDocs.map((doc, idx) => (
                                     thumbnails[doc.id] ? (
                                       <img
                                         key={idx}
@@ -680,7 +725,8 @@ export function EducationManagerSecure({ onClose }: EducationManagerSecureProps)
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             /* List View */
@@ -952,10 +998,32 @@ export function EducationManagerSecure({ onClose }: EducationManagerSecureProps)
               </button>
             </div>
           </div>
-          <PdfJsViewer
-            src={viewingDocument.blobUrl}
-            title={viewingDocument.docRef.filename}
-          />
+          <div className="flex-1 min-h-0 overflow-auto">
+            {viewingDocument.docRef.mimeType?.startsWith('image/') ? (
+              <div className="h-full flex items-center justify-center p-4">
+                <img
+                  src={viewingDocument.dataUrl}
+                  alt={viewingDocument.docRef.filename}
+                  className="max-w-full max-h-full object-contain"
+                />
+              </div>
+            ) : viewingDocument.docRef.mimeType === 'application/pdf' ? (
+              <PdfJsViewer src={viewingDocument.blobUrl} title={viewingDocument.docRef.filename} />
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-white text-center p-6">
+                <FileText className="w-16 h-16 mb-4 opacity-50" />
+                <p>Preview is not available for this file type.</p>
+                <p className="text-sm text-white/60 mt-2">Download the file to open it in another app.</p>
+                <button
+                  onClick={() => downloadFile(viewingDocument.docRef)}
+                  className="mt-4 inline-flex items-center gap-2 rounded-md bg-white/15 px-4 py-2 text-sm text-white hover:bg-white/25"
+                >
+                  <Download className="h-4 w-4" />
+                  Download file
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

@@ -6,6 +6,7 @@
  */
 
 import { encrypt, decrypt } from '../utils/crypto';
+import { createPdfThumbnail } from '../utils/pdf-thumbnail';
 
 // Detect runtime environment
 const isElectron = typeof window !== 'undefined' && 'electronAPI' in window;
@@ -146,17 +147,11 @@ export class DocumentService {
     }
   }
 
-  /**
-   * Generate a thumbnail data URL from an image data URL
-   * Returns undefined for non-image types
-   */
-  private generateThumbnail(dataUrl: string, mimeType: string): Promise<string | undefined> {
+  /** Generate a bounded preview for supported images and the first page of PDFs. */
+  private async generateThumbnail(dataUrl: string, mimeType: string): Promise<string | undefined> {
+    if (mimeType === 'application/pdf') return createPdfThumbnail(dataUrl);
+    if (!mimeType.startsWith('image/')) return undefined;
     return new Promise((resolve) => {
-      if (!mimeType.startsWith('image/')) {
-        resolve(undefined);
-        return;
-      }
-
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
@@ -190,7 +185,7 @@ export class DocumentService {
   /**
    * Save a new document
    * Takes a data URL and returns a document reference
-   * Automatically generates and saves a thumbnail for image files
+   * Automatically generates and saves a thumbnail for image and PDF files
    */
   async saveDocument(
     category: DocumentCategory,
@@ -226,7 +221,7 @@ export class DocumentService {
         });
       }
 
-      // Generate and save thumbnail for images
+      // Generate and save a thumbnail when the format supports a visual preview.
       let thumbnailPath: string | undefined;
       const thumbnailDataUrl = await this.generateThumbnail(dataUrl, mimeType);
       if (thumbnailDataUrl) {
@@ -317,8 +312,8 @@ export class DocumentService {
     const dataUrl = await this.loadDocument(category, docRef);
     const { mimeType } = this.parseDataUrl(dataUrl);
 
-    if (!mimeType.startsWith('image/')) {
-      throw new Error('Thumbnails can only be generated for image files');
+    if (!mimeType.startsWith('image/') && mimeType !== 'application/pdf') {
+      throw new Error('Thumbnails can only be generated for image or PDF files');
     }
 
     // Delete old thumbnail if it exists

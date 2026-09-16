@@ -4,6 +4,7 @@ import { useDocumentService, useStorage } from '../../contexts/StorageContext';
 import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 import { PdfJsViewer } from './PdfJsViewer';
 import { formatDateTime } from '../../utils/locale';
+import { dataUrlToText } from '../../utils/blob';
 import { sortStoredFiles } from './file-sorting';
 import { migrateLegacyFiles } from './file-migration';
 import type { DocumentReference, DocumentService } from '../../services/document-service';
@@ -64,6 +65,7 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   const [editingFile, setEditingFile] = useState<StoredFile | null>(null);
   const [viewingFile, setViewingFile] = useState<StoredFile | null>(null);
   const [viewingFileData, setViewingFileData] = useState<string | null>(null);
+  const [viewingFileText, setViewingFileText] = useState<string | null>(null);
   const [isLoadingViewedFile, setIsLoadingViewedFile] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [migrationProgress, setMigrationProgress] = useState<{ completed: number; total: number } | null>(null);
@@ -255,7 +257,9 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
   const openFile = async (file: StoredFile) => {
     setViewingFile(file);
     setViewingFileData(null);
-    const isPreviewable = file.fileType.startsWith('image/') || file.fileType === 'application/pdf';
+    setViewingFileText(null);
+    const isText = file.fileType === 'text/plain' || /\.txt$/i.test(file.name);
+    const isPreviewable = file.fileType.startsWith('image/') || file.fileType === 'application/pdf' || isText;
     if (!isPreviewable) {
       setIsLoadingViewedFile(false);
       return;
@@ -268,9 +272,11 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
         : file.fileData;
       if (!data) throw new Error('This file has no stored content');
       setViewingFileData(data);
+      if (isText) setViewingFileText(dataUrlToText(data));
     } catch (err) {
       setError(`Could not open ${file.name}: ${err instanceof Error ? err.message : 'Unknown error'}`);
       setViewingFile(null);
+      setViewingFileText(null);
     } finally {
       setIsLoadingViewedFile(false);
     }
@@ -432,8 +438,9 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
 
   // File viewer modal
   if (viewingFile) {
-    const isImage = viewingFile.fileType.startsWith('image/');
-    const isPdf = viewingFile.fileType === 'application/pdf';
+    const isText = viewingFile.fileType === 'text/plain' || /\.txt$/i.test(viewingFile.name);
+    const isImage = !isText && viewingFile.fileType.startsWith('image/');
+    const isPdf = !isText && viewingFile.fileType === 'application/pdf';
 
     return (
       <div className="fixed inset-0 bg-black/90 flex flex-col z-50">
@@ -442,12 +449,23 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
             <h3 className="font-medium">{viewingFile.name}</h3>
             <p className="text-sm text-gray-400">{viewingFile.description}</p>
           </div>
-          <button
-            onClick={() => { setViewingFile(null); setViewingFileData(null); }}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          >
-            <X className="w-6 h-6 text-white" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => void downloadFile(viewingFile)}
+              className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+              title="Download original file"
+              aria-label={`Download ${viewingFile.name}`}
+            >
+              <Download className="w-5 h-5 text-white" />
+            </button>
+            <button
+              onClick={() => { setViewingFile(null); setViewingFileData(null); setViewingFileText(null); }}
+              className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+              title="Close"
+            >
+              <X className="w-6 h-6 text-white" />
+            </button>
+          </div>
         </div>
         <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
           {isLoadingViewedFile && <p className="text-white">Loading file...</p>}
@@ -463,7 +481,12 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
               <PdfJsViewer src={viewingFileData} title={viewingFile.name} />
             </div>
           )}
-          {!isImage && !isPdf && (
+          {isText && viewingFileText !== null && (
+            <pre className="w-full h-full max-w-5xl overflow-auto whitespace-pre-wrap break-words rounded border border-gray-300 bg-white p-5 font-mono text-sm leading-6 text-gray-900">
+              {viewingFileText}
+            </pre>
+          )}
+          {!isImage && !isPdf && !isText && (
             <div className="text-center text-white">
               <File className="w-16 h-16 mx-auto mb-4 opacity-50" />
               <p>Preview not available for this file type</p>
@@ -813,6 +836,13 @@ export function FilesManagerSecure({ onClose }: FilesManagerSecureProps) {
                       documentService={documentService}
                       cache={thumbnailCache.current}
                       fallback={getFileIcon(file.fileType)}
+                      onThumbnailReady={documentRef => {
+                        const updatedFile = { ...file, documentRef };
+                        setFiles(current => current.map(item => item.id === file.id ? updatedFile : item));
+                        void storage.update('user_files', file.id, updatedFile).catch(error => {
+                          console.warn(`Could not save PDF preview reference for ${file.name}:`, error);
+                        });
+                      }}
                     />
 
                     {/* Persistent file caption */}
@@ -886,21 +916,34 @@ interface FileThumbnailProps {
   documentService: DocumentService;
   cache: Map<string, Promise<string | undefined>>;
   fallback: React.ReactNode;
+  onThumbnailReady: (documentRef: DocumentReference) => void;
 }
 
-function FileThumbnail({ file, documentService, cache, fallback }: FileThumbnailProps) {
+function FileThumbnail({ file, documentService, cache, fallback, onThumbnailReady }: FileThumbnailProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [thumbnail, setThumbnail] = useState<string | undefined>(file.thumbnail);
 
   useEffect(() => {
     setThumbnail(file.thumbnail);
-    if (file.thumbnail || !file.documentRef?.thumbnailPath) return;
+    if (file.thumbnail) return;
+    if (!file.documentRef?.thumbnailPath && file.documentRef?.mimeType !== 'application/pdf') return;
 
     let active = true;
-    const loadThumbnail = () => {
+    const loadThumbnail = async () => {
+      let thumbnailPath = file.documentRef?.thumbnailPath;
+      if (!thumbnailPath && file.documentRef?.mimeType === 'application/pdf') {
+        try {
+          const updatedRef = await documentService.regenerateThumbnail('files', file.documentRef);
+          thumbnailPath = updatedRef.thumbnailPath;
+          onThumbnailReady(updatedRef);
+        } catch (error) {
+          console.warn(`Could not create PDF preview for ${file.name}:`, error);
+        }
+      }
+      if (!thumbnailPath) return;
       let request = cache.get(file.id);
       if (!request) {
-        request = documentService.loadThumbnail('files', file.documentRef!.thumbnailPath!);
+        request = documentService.loadThumbnail('files', thumbnailPath);
         cache.set(file.id, request);
         if (cache.size > 100) {
           const oldestId = cache.keys().next().value;
@@ -930,7 +973,7 @@ function FileThumbnail({ file, documentService, cache, fallback }: FileThumbnail
       active = false;
       observer.disconnect();
     };
-  }, [cache, documentService, file.documentRef, file.id, file.thumbnail]);
+  }, [cache, documentService, file.documentRef, file.id, file.thumbnail, onThumbnailReady]);
 
   return (
     <div ref={containerRef} className="w-full h-full flex items-center justify-center bg-white/50">

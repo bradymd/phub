@@ -4,8 +4,9 @@ import { useStorage, useDocumentService } from '../../contexts/StorageContext';
 import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { formatDateUK, isPastDate, isDueSoon } from '../../utils/dates';
-import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
+import { dataUrlToBlobUrl, dataUrlToText, downloadDataUrl } from '../../utils/blob';
 import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
+import { sortMedicalRecords } from './medical-record-sorting';
 
 interface HealthcareProvider {
   id: string;
@@ -92,7 +93,7 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
   const [expandedRecord, setExpandedRecord] = useState<string | null>(null);
   const [scrollPosition, setScrollPosition] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewingDocument, setViewingDocument] = useState<{ docRef: DocumentReference; dataUrl: string; blobUrl: string } | null>(null);
+  const [viewingDocument, setViewingDocument] = useState<{ docRef: DocumentReference; dataUrl: string; blobUrl: string; textContent?: string } | null>(null);
   const [loadingDocument, setLoadingDocument] = useState(false);
   const [showSummary, setShowSummary] = useState(true);
 
@@ -299,9 +300,11 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
 
       // Load document on-demand from separate encrypted file
       const dataUrl = await documentService.loadDocument('medical', docRef);
+      const isText = docRef.mimeType?.startsWith('text/') || /\.txt$/i.test(docRef.filename);
+      const textContent = isText ? dataUrlToText(dataUrl) : undefined;
       const blobUrl = dataUrlToBlobUrl(dataUrl);
 
-      setViewingDocument({ docRef, dataUrl, blobUrl });
+      setViewingDocument({ docRef, dataUrl, blobUrl, textContent });
     } catch (err) {
       console.error('Failed to load document:', err);
       setError(`Failed to load document: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -445,9 +448,7 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
     }
   };
 
-  const sortedRecords = [...records].sort((a, b) => {
-    return new Date(b.date).getTime() - new Date(a.date).getTime();
-  });
+  const sortedRecords = sortMedicalRecords(records);
 
   // Filter records based on search query
   const filteredRecords = sortedRecords.filter(record => {
@@ -1086,10 +1087,19 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                 <p className="text-sm mt-2">Start tracking your medical history</p>
               </div>
             ) : (
-              filteredRecords.map((record) => (
+              filteredRecords.map((record) => {
+                const isUpcoming = Boolean(record.date) && !isPastDate(record.date);
+                const isUpcomingSoon = isUpcoming && isDueSoon(record.date, 7);
+                return (
                 <div
                   key={record.id}
-                  className="bg-gray-50 rounded-xl overflow-hidden hover:bg-gray-100 transition-colors"
+                  className={`rounded-xl border overflow-hidden transition-colors ${
+                    isUpcomingSoon
+                      ? 'bg-orange-50/40 border-orange-300 ring-1 ring-orange-200'
+                      : isUpcoming
+                      ? 'bg-teal-50/40 border-teal-300 ring-1 ring-teal-200'
+                      : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
+                  }`}
                 >
                   <div className="p-5">
                     <div
@@ -1107,8 +1117,8 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                               <span className={`inline-block px-2 py-1 rounded text-xs ${getTypeColor(record.type)}`}>
                                 {getTypeLabel(record.type)}
                               </span>
-                              {record.date && isDueSoon(record.date) && (
-                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs bg-orange-100 text-orange-700">
+                              {isUpcoming && (
+                                <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs ${isUpcomingSoon ? 'bg-orange-100 text-orange-700' : 'bg-teal-100 text-teal-700'}`}>
                                   <Calendar className="w-3 h-3" />
                                   Upcoming
                                 </span>
@@ -1291,7 +1301,8 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                     </div>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
@@ -1537,10 +1548,36 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
               </button>
             </div>
           </div>
-          <PdfJsViewer
-            src={viewingDocument.blobUrl}
-            title={viewingDocument.docRef.filename}
-          />
+          <div className="flex-1 min-h-0 overflow-auto">
+            {viewingDocument.docRef.mimeType?.startsWith('image/') ? (
+              <div className="h-full flex items-center justify-center p-4">
+                <img
+                  src={viewingDocument.dataUrl}
+                  alt={viewingDocument.docRef.filename}
+                  className="max-w-full max-h-full object-contain"
+                />
+              </div>
+            ) : viewingDocument.textContent !== undefined ? (
+              <pre className="m-4 h-[calc(100%-2rem)] overflow-auto whitespace-pre-wrap break-words border border-gray-200 bg-white p-5 font-mono text-sm leading-6 text-gray-900">
+                {viewingDocument.textContent}
+              </pre>
+            ) : viewingDocument.docRef.mimeType === 'application/pdf' ? (
+              <PdfJsViewer src={viewingDocument.blobUrl} title={viewingDocument.docRef.filename} />
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-white text-center p-6">
+                <FileText className="w-16 h-16 mb-4 opacity-50" />
+                <p>Preview is not available for this file type.</p>
+                <p className="text-sm text-white/60 mt-2">Download the file to open it in another app.</p>
+                <button
+                  onClick={() => downloadFile(viewingDocument.docRef)}
+                  className="mt-4 inline-flex items-center gap-2 rounded-md bg-white/15 px-4 py-2 text-sm text-white hover:bg-white/25"
+                >
+                  <Download className="h-4 w-4" />
+                  Download file
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

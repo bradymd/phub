@@ -103,7 +103,35 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
     }
   };
 
-  const isUsableFavicon = (favicon: string) => Boolean(favicon) && !favicon.includes('google.com/s2/favicons');
+  const getFavicon = (url: string) => {
+    try {
+      const websiteUrl = new URL(url.startsWith('http') ? url : `https://${url}`);
+      return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(websiteUrl.hostname)}&sz=128`;
+    } catch {
+      return '';
+    }
+  };
+  const getDirectFavicon = (url: string) => {
+    try {
+      const websiteUrl = new URL(url.startsWith('http') ? url : `https://${url}`);
+      return `https://${websiteUrl.hostname}/favicon.ico`;
+    } catch {
+      return '';
+    }
+  };
+  const handleFaviconError = (event: React.SyntheticEvent<HTMLImageElement>, url: string) => {
+    const image = event.currentTarget;
+    const directFavicon = getDirectFavicon(url);
+    if (!image.dataset.triedSiteFavicon && directFavicon && image.src !== directFavicon) {
+      image.dataset.triedSiteFavicon = 'true';
+      image.src = directFavicon;
+      return;
+    }
+    image.style.display = 'none';
+    image.nextElementSibling?.classList.remove('hidden');
+  };
+  const getEntryFavicon = (entry: WebsiteEntry) => entry.favicon || getFavicon(entry.url);
+  const isUsableFavicon = (favicon: string) => Boolean(favicon);
 
   const addEntry = async () => {
     if (!newEntry.name.trim() || !newEntry.url.trim()) return;
@@ -115,7 +143,7 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
         id: Date.now().toString(),
         ...newEntry,
         color: category?.color || '#6B7280',
-        favicon: ''
+        favicon: getFavicon(newEntry.url)
       };
 
       await storage.add('virtual_street', entry);
@@ -137,7 +165,7 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
       const updatedEntry: WebsiteEntry = {
         ...editingEntry,
         color: category?.color || '#6B7280',
-        favicon: ''
+        favicon: editingEntry.favicon || getFavicon(editingEntry.url)
       };
 
       await storage.update('virtual_street', editingEntry.id, updatedEntry);
@@ -741,19 +769,16 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
                               borderWidth: '2px'
                             }}
                           >
-                            {isUsableFavicon(entry.favicon) ? (
+                            {isUsableFavicon(getEntryFavicon(entry)) ? (
                               <img
-                                src={entry.favicon}
+                                src={getEntryFavicon(entry)}
                                 alt={entry.name}
                                 className="w-16 h-16 rounded-xl"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                  e.currentTarget.nextElementSibling?.classList.remove('hidden');
-                                }}
+                                onError={(e) => handleFaviconError(e, entry.url)}
                               />
                             ) : null}
                             <div
-                              className={`w-16 h-16 rounded-xl flex items-center justify-center text-white text-xl ${isUsableFavicon(entry.favicon) ? 'hidden' : ''}`}
+                              className={`w-16 h-16 rounded-xl flex items-center justify-center text-white text-xl ${isUsableFavicon(getEntryFavicon(entry)) ? 'hidden' : ''}`}
                               style={{ backgroundColor: entry.color }}
                             >
                               {getInitials(entry.name)}
@@ -818,19 +843,16 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
                         )}
                       </div>
                     )}
-                    {isUsableFavicon(entry.favicon) && (
+                    {isUsableFavicon(getEntryFavicon(entry)) && (
                       <img
-                        src={entry.favicon}
+                        src={getEntryFavicon(entry)}
                         alt={entry.name}
                         className="w-8 h-8 rounded flex-shrink-0"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                          e.currentTarget.nextElementSibling?.classList.remove('hidden');
-                        }}
+                        onError={(e) => handleFaviconError(e, entry.url)}
                       />
                     )}
                     <div
-                      className={`w-8 h-8 rounded flex items-center justify-center text-white text-xs flex-shrink-0 ${isUsableFavicon(entry.favicon) ? 'hidden' : ''}`}
+                      className={`w-8 h-8 rounded flex items-center justify-center text-white text-xs flex-shrink-0 ${isUsableFavicon(getEntryFavicon(entry)) ? 'hidden' : ''}`}
                       style={{ backgroundColor: entry.color }}
                     >
                       {getInitials(entry.name)}
@@ -886,19 +908,16 @@ export function VirtualHighStreetSecure({ onClose }: VirtualHighStreetSecureProp
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
-                {isUsableFavicon(selectedEntry.favicon) ? (
+                {isUsableFavicon(getEntryFavicon(selectedEntry)) ? (
                   <img
-                    src={selectedEntry.favicon}
+                    src={getEntryFavicon(selectedEntry)}
                     alt={selectedEntry.name}
                     className="w-12 h-12 rounded-xl"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                      e.currentTarget.nextElementSibling?.classList.remove('hidden');
-                    }}
+                    onError={(e) => handleFaviconError(e, selectedEntry.url)}
                   />
                 ) : null}
                 <div
-                  className={`w-12 h-12 rounded-xl flex items-center justify-center text-white text-lg ${isUsableFavicon(selectedEntry.favicon) ? 'hidden' : ''}`}
+                  className={`w-12 h-12 rounded-xl flex items-center justify-center text-white text-lg ${isUsableFavicon(getEntryFavicon(selectedEntry)) ? 'hidden' : ''}`}
                   style={{ backgroundColor: selectedEntry.color }}
                 >
                   {getInitials(selectedEntry.name)}

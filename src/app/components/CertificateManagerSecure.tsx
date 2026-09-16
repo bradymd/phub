@@ -5,6 +5,7 @@ import { PanelBanner, PanelFrame, PanelLoadingState } from '../../components/ui/
 import { PdfJsViewer } from './PdfJsViewer';
 import { formatDateUK } from '../../utils/dates';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
+import { createPdfThumbnail } from '../../utils/pdf-thumbnail';
 
 interface Certificate {
   id: string;
@@ -93,7 +94,19 @@ export function CertificateManagerSecure({ onClose }: CertificateManagerSecurePr
       console.log('Loading certificates from documents_certificates...');
       const data = await storage.get<Certificate>('documents_certificates');
       console.log(`Loaded ${data.length} certificates`);
-      setCertificates(data);
+      const certificatesWithPreviews = await Promise.all(data.map(async certificate => {
+        if (!certificate.fileData?.startsWith('data:application/pdf') || certificate.thumbnailData) return certificate;
+        const thumbnailData = await createPdfThumbnail(certificate.fileData);
+        if (!thumbnailData) return certificate;
+        const updated = { ...certificate, thumbnailData };
+        try {
+          await storage.update('documents_certificates', certificate.id, updated);
+        } catch (error) {
+          console.warn(`Could not save PDF preview for ${certificate.name}:`, error);
+        }
+        return updated;
+      }));
+      setCertificates(certificatesWithPreviews);
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
       setError(`Failed to load certificates: ${errorMsg}`);
@@ -112,13 +125,12 @@ export function CertificateManagerSecure({ onClose }: CertificateManagerSecurePr
     });
   };
 
-  const createThumbnail = (file: File): Promise<string | undefined> => {
+  const createThumbnail = async (file: File): Promise<string | undefined> => {
+    if (file.type === 'application/pdf') {
+      return createPdfThumbnail(await readFileAsBase64(file));
+    }
+    if (!file.type.startsWith('image/')) return undefined;
     return new Promise((resolve) => {
-      if (!file.type.startsWith('image/')) {
-        resolve(undefined);
-        return;
-      }
-
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
@@ -284,11 +296,7 @@ export function CertificateManagerSecure({ onClose }: CertificateManagerSecurePr
       // Convert file to base64
       const base64 = await fileToBase64(file);
 
-      // Generate thumbnail only for images (PDFs will show icon)
-      let thumbnail: string | undefined;
-      if (isImage) {
-        thumbnail = await createThumbnail(file);
-      }
+      const thumbnail = await createThumbnail(file);
 
       // Update the appropriate state
       if (isEditing && editingCertificate) {
