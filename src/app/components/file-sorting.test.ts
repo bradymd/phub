@@ -18,4 +18,19 @@ describe('sortStoredFiles', () => {
     expect(sortStoredFiles(files, 'date', 'asc').map(file => file.id)).toEqual(['a', 'b', 'legacy']);
     expect(sortStoredFiles(files, 'date', 'desc').map(file => file.id)).toEqual(['b', 'a', 'legacy']);
   });
+
+  it('parses legacy localized date-only values using the system date order', () => {
+    const legacyFiles = [
+      { id: 'later', name: 'Later', uploadDate: '15/02/2024' },
+      { id: 'earlier', name: 'Earlier', uploadDate: '03/11/2023' },
+      { id: 'middle', name: 'Middle', uploadDate: '09/01/2024' },
+    ];
+
+    expect(sortStoredFiles(legacyFiles, 'date', 'asc', 'en-GB').map(file => file.id)).toEqual([
+      'earlier', 'middle', 'later',
+    ]);
+    expect(sortStoredFiles(legacyFiles, 'date', 'desc', 'en-GB').map(file => file.id)).toEqual([
+      'later', 'middle', 'earlier',
+    ]);
+  });
 });
