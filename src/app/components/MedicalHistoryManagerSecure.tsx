@@ -38,6 +38,7 @@ interface HealthcareProvider {
 interface MedicalRecord {
   id: string;
   date: string;
+  time?: string;
   type: 'consultation' | 'test' | 'procedure' | 'prescription' | 'scan' | 'other';
   specialty: string; // e.g., Cardiology, Gastroenterology, Orthopedics
   provider: string; // Doctor name or hospital
@@ -47,6 +48,7 @@ interface MedicalRecord {
   treatment: string;
   outcome: string;
   followUpDate?: string; // Date for follow-up appointment or next check
+  followUpTime?: string;
   attachments: string[]; // Legacy: Filenames only (for backwards compatibility)
   documents?: DocumentReference[]; // Document references (stored separately, loaded on-demand)
 }
@@ -68,6 +70,7 @@ interface MedicalHistoryManagerSecureProps {
 
 const emptyRecord = {
   date: '',
+  time: '',
   type: 'consultation' as const,
   specialty: '',
   provider: '',
@@ -77,6 +80,7 @@ const emptyRecord = {
   treatment: '',
   outcome: '',
   followUpDate: '',
+  followUpTime: '',
   attachments: [],
   documents: []
 };
@@ -259,7 +263,7 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
       setError('');
       const record = records.find(r => r.id === id);
       if (!record) return;
-      await storage.update('medical_history', id, { ...record, followUpDate: '' });
+      await storage.update('medical_history', id, { ...record, followUpDate: '', followUpTime: '' });
       await loadRecords();
     } catch (err) {
       setError('Failed to mark follow-up complete');
@@ -942,6 +946,15 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                     />
                   </div>
                   <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Time</label>
+                    <input
+                      type="time"
+                      value={newRecord.time || ''}
+                      onChange={(e) => setNewRecord({ ...newRecord, time: e.target.value })}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
                     <select
                       value={newRecord.type}
@@ -1012,17 +1025,28 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                   placeholder="Outcome..."
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"
                 />
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    <Calendar className="w-4 h-4 inline mr-1" />
-                    Follow-up Date (optional)
-                  </label>
-                  <input
-                    type="date"
-                    value={newRecord.followUpDate || ''}
-                    onChange={(e) => setNewRecord({ ...newRecord, followUpDate: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"
-                  />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <Calendar className="w-4 h-4 inline mr-1" />
+                      Follow-up Date (optional)
+                    </label>
+                    <input
+                      type="date"
+                      value={newRecord.followUpDate || ''}
+                      onChange={(e) => setNewRecord({ ...newRecord, followUpDate: e.target.value })}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Follow-up Time (optional)</label>
+                    <input
+                      type="time"
+                      value={newRecord.followUpTime || ''}
+                      onChange={(e) => setNewRecord({ ...newRecord, followUpTime: e.target.value })}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"
+                    />
+                  </div>
                 </div>
 
                 {/* Document upload section */}
@@ -1139,7 +1163,7 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                             <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
                               <div className="flex items-center gap-1">
                                 <Calendar className="w-4 h-4" />
-                                <span>{formatDateUK(record.date)}</span>
+                                <span>{formatDateUK(record.date)}{record.time && ` at ${record.time}`}</span>
                               </div>
                               {record.specialty && (
                                 <span className="text-purple-600">• {record.specialty}</span>
@@ -1220,7 +1244,7 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                                         year: 'numeric',
                                         month: 'long',
                                         day: 'numeric'
-                                      })}
+                                      })}{record.followUpTime && ` at ${record.followUpTime}`}
                                       {isPastDate(record.followUpDate) && ' (Overdue)'}
                                       {isDueSoon(record.followUpDate) && !isPastDate(record.followUpDate) && ' (Due Soon)'}
                                     </p>
@@ -1336,6 +1360,15 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                   />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Time</label>
+                  <input
+                    type="time"
+                    value={editingRecord.time || ''}
+                    onChange={(e) => setEditingRecord({ ...editingRecord, time: e.target.value })}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
                   <select
                     value={editingRecord.type}
@@ -1424,17 +1457,28 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  <Calendar className="w-4 h-4 inline mr-1" />
-                  Follow-up Date (optional)
-                </label>
-                <input
-                  type="date"
-                  value={editingRecord.followUpDate || ''}
-                  onChange={(e) => setEditingRecord({ ...editingRecord, followUpDate: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <Calendar className="w-4 h-4 inline mr-1" />
+                    Follow-up Date (optional)
+                  </label>
+                  <input
+                    type="date"
+                    value={editingRecord.followUpDate || ''}
+                    onChange={(e) => setEditingRecord({ ...editingRecord, followUpDate: e.target.value })}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Follow-up Time (optional)</label>
+                  <input
+                    type="time"
+                    value={editingRecord.followUpTime || ''}
+                    onChange={(e) => setEditingRecord({ ...editingRecord, followUpTime: e.target.value })}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  />
+                </div>
               </div>
 
               {/* Document upload section */}

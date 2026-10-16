@@ -4,6 +4,16 @@ All notable changes to Personal Hub are documented here.
 
 ## [Unreleased]
 
+## [1.0.32] - 2026-10-16
+
+### Added
+- **Health**: Appointment and follow-up times can be saved and displayed alongside their dates, matching Dental records.
+- **My Files**: Improved file organization, sorting, and document handling.
+- **Appearance**: Seasonal theme selection and more consistent panel layouts.
+
+### Improved
+- Storage, document migration, and backup safeguards.
+
 ## [1.0.30] - 2026-06-16
 
 ### Changed
