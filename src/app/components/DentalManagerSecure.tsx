@@ -6,6 +6,7 @@ import { DocumentReference } from '../../services/document-service';
 import { formatDateUK, isPastDate, isDueSoon } from '../../utils/dates';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
 import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
+import { sortMedicalRecords } from './medical-record-sorting';
 
 interface DentalPractice {
   id: string;
@@ -916,28 +917,8 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
     printWindow.print();
   };
 
-  // Sort: future appointments first (soonest at top), then past appointments (most recent first)
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const sortedRecords = [...records].sort((a, b) => {
-    const dateA = new Date(a.date + 'T00:00:00');
-    const dateB = new Date(b.date + 'T00:00:00');
-    const aIsFuture = dateA >= today;
-    const bIsFuture = dateB >= today;
-
-    // Future appointments come first
-    if (aIsFuture && !bIsFuture) return -1;
-    if (!aIsFuture && bIsFuture) return 1;
-
-    // Both future: sort ascending (soonest first)
-    if (aIsFuture && bIsFuture) {
-      return dateA.getTime() - dateB.getTime();
-    }
-
-    // Both past: sort descending (most recent first)
-    return dateB.getTime() - dateA.getTime();
-  });
+  // Upcoming first (soonest, then earliest time), then past (most recent first)
+  const sortedRecords = sortMedicalRecords(records);
 
   const filteredRecords = sortedRecords.filter(record => {
     if (!searchQuery) return true;

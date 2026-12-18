@@ -1,5 +1,6 @@
 export interface DatedMedicalRecord {
   date: string;
+  time?: string;
 }
 
 function parseRecordDate(value: string): number {
@@ -9,6 +10,18 @@ function parseRecordDate(value: string): number {
   return date.getTime();
 }
 
+/** Minutes since midnight for "HH:MM", or null when no usable time is recorded. */
+function parseRecordTime(value?: string): number | null {
+  const match = value?.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/**
+ * Upcoming appointments first (soonest at top), then past records (most recent first).
+ * Same-day records are ordered by time in the same direction; records without a time
+ * go after timed records on that day.
+ */
 export function sortMedicalRecords<T extends DatedMedicalRecord>(records: T[], now = new Date()): T[] {
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
@@ -24,6 +37,14 @@ export function sortMedicalRecords<T extends DatedMedicalRecord>(records: T[], n
     const futureA = dateA >= today.getTime();
     const futureB = dateB >= today.getTime();
     if (futureA !== futureB) return futureA ? -1 : 1;
-    return futureA ? dateA - dateB : dateB - dateA;
+    if (dateA !== dateB) return futureA ? dateA - dateB : dateB - dateA;
+
+    const timeA = parseRecordTime(a.time);
+    const timeB = parseRecordTime(b.time);
+    if (timeA === null || timeB === null) {
+      if (timeA === timeB) return 0;
+      return timeA === null ? 1 : -1;
+    }
+    return futureA ? timeA - timeB : timeB - timeA;
   });
 }

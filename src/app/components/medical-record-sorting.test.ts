@@ -17,6 +17,29 @@ describe('sortMedicalRecords', () => {
     expect(records[0].id).toBe('far-future');
   });
 
+  it('orders same-day upcoming appointments by time, earliest first', () => {
+    const records = [
+      { id: 'afternoon', date: '2026-12-22', time: '15:30' },
+      { id: 'no-time', date: '2026-12-22' },
+      { id: 'morning', date: '2026-12-22', time: '09:15' },
+    ];
+
+    expect(sortMedicalRecords(records, new Date(2026, 11, 18)).map(record => record.id)).toEqual([
+      'morning', 'afternoon', 'no-time',
+    ]);
+  });
+
+  it('orders same-day past records by time, latest first', () => {
+    const records = [
+      { id: 'morning', date: '2026-12-01', time: '09:15' },
+      { id: 'afternoon', date: '2026-12-01', time: '15:30' },
+    ];
+
+    expect(sortMedicalRecords(records, new Date(2026, 11, 18)).map(record => record.id)).toEqual([
+      'afternoon', 'morning',
+    ]);
+  });
+
   it('places invalid legacy dates after dated records', () => {
     const records = [
       { id: 'unknown', date: 'not a date' },

@@ -4,6 +4,11 @@ All notable changes to Personal Hub are documented here.
 
 ## [Unreleased]
 
+## [1.0.33] - 2026-12-18
+
+### Fixed
+- **Health & Dental**: Appointments on the same day are now ordered by time — upcoming appointments show the earliest time first, past records the latest first. Records without a time follow timed ones on that day.
+
 ## [1.0.32] - 2026-10-16
 
 ### Added
