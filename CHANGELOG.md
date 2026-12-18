@@ -4,6 +4,12 @@ All notable changes to Personal Hub are documented here.
 
 ## [Unreleased]
 
+## [1.0.34] - 2026-12-18
+
+### Security
+- Updated dependencies within their current version ranges (including electron-updater 6.8.12 and electron-builder 26.18.1), clearing all high and critical audit findings in shipped libraries.
+- Pinned pdfjs-dist to 5.4.530 to stay clear of GHSA-hq66-cqwq-w95j (script execution from a malicious PDF) affecting 5.6.83–6.2.107.
+
 ## [1.0.33] - 2026-12-18
 
 ### Fixed
