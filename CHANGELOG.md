@@ -4,6 +4,14 @@ All notable changes to Personal Hub are documented here.
 
 ## [Unreleased]
 
+## [1.0.35] - 2026-12-18
+
+### Security
+- Upgraded Electron from 40.10.2 (no longer supported) to 45.8.2, bringing current Chromium security fixes.
+
+### Changed
+- Building now requires Node.js 22.12 or later (Electron 45's npm package requirement).
+
 ## [1.0.34] - 2026-12-18
 
 ### Security
