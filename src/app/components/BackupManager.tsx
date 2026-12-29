@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X, Download, Upload, HardDrive, AlertCircle, CheckCircle, Clock, Database, Shield, FileWarning, RefreshCw, Eye, Trash2, FolderInput } from 'lucide-react';
 import { useStorage, useMasterKey, useDocumentService } from '../../contexts/StorageContext';
 import { PanelBanner } from '../../components/ui/PanelParts';
@@ -30,6 +30,23 @@ export function BackupManager({ onClose }: BackupManagerProps) {
   const [orphanRetry, setOrphanRetry] = useState<{ category: string; file: FileInfo } | null>(null);
   const [orphanPassword, setOrphanPassword] = useState('');
   const [autoBackups, setAutoBackups] = useState<AutoBackupInfo[]>([]);
+  const restoreCardRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+
+  // The restore confirmation card renders below the backup list, often off-screen.
+  // Bring it into view so clicking "Restore" visibly does something.
+  useEffect(() => {
+    if (reconciliation) {
+      restoreCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [reconciliation]);
+
+  // Success/error banners sit at the top of the panel; show them when they change.
+  useEffect(() => {
+    if (success || error) {
+      messagesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [success, error]);
 
   // Run integrity check on open
   useEffect(() => {
@@ -197,10 +214,11 @@ export function BackupManager({ onClose }: BackupManagerProps) {
     // Step 1: Confirm full restore
     const confirmed = window.confirm(
       `⚠️ FULL RESTORE WARNING ⚠️\n\n` +
-      `This will REPLACE ALL your current data with the backup from:\n` +
+      `This will overwrite your current data with the backup from:\n` +
       `${backupDate}\n\n` +
       `Files to restore: ${totalFiles}\n\n` +
-      `Your current data will be DELETED.\n\n` +
+      `Every panel's data is replaced with its version in the backup, so changes made since then are lost.\n` +
+      `Files that are not in the backup (e.g. documents added later) are left on disk, not deleted.\n\n` +
       `Do you want to continue?`
     );
 
@@ -211,9 +229,8 @@ export function BackupManager({ onClose }: BackupManagerProps) {
     // Step 2: Offer to create safety backup
     const createSafetyBackup = window.confirm(
       `Create a safety backup of your CURRENT data first?\n\n` +
-      `Recommended: This will save your current state to:\n` +
-      `~/Documents/PersonalHub-pre-restore-backup-[timestamp]/\n\n` +
-      `Click OK to create safety backup, or Cancel to skip.`
+      `Recommended: you'll be asked where to save it (default: Downloads).\n\n` +
+      `Click OK to create a safety backup, or Cancel to skip.`
     );
 
     try {
@@ -234,7 +251,7 @@ export function BackupManager({ onClose }: BackupManagerProps) {
         if (!safetyBackupPath) {
           const continueWithoutBackup = window.confirm(
             `You cancelled the safety backup.\n\n` +
-            `Continue with restore anyway? (NOT RECOMMENDED - your current data will be lost)`
+            `Continue with restore anyway? (NOT RECOMMENDED - changes since the backup will be lost)`
           );
           if (!continueWithoutBackup) {
             setIsRestoring(false);
@@ -261,9 +278,9 @@ export function BackupManager({ onClose }: BackupManagerProps) {
       const result = await restoreBackup(restoreFilePath, null);
 
       if (result.errors.length > 0) {
-        setError(`Restored ${result.restoredCount} files with ${result.errors.length} errors:\n${result.errors.join('\n')}\n\nPlease restart the app.`);
+        setError(`Restored ${result.restoredCount} files (backup of ${backupDate}) with ${result.errors.length} errors:\n${result.errors.join('\n')}\n\nPlease restart the app.`);
       } else {
-        setSuccess(`✅ Full restore complete!\n\nRestored ${result.restoredCount} files from backup.\n\n⚠️ IMPORTANT: You MUST restart the app now to load the restored data.`);
+        setSuccess(`✅ Full restore complete!\n\nRestored ${result.restoredCount} files from the backup of ${backupDate}.\n\n⚠️ IMPORTANT: You MUST restart the app now to load the restored data.`);
       }
 
       setReconciliation(null);
@@ -406,6 +423,7 @@ export function BackupManager({ onClose }: BackupManagerProps) {
         />
 
         <div className="flex-1 overflow-y-auto p-6">
+          <div ref={messagesRef} className="scroll-mt-6" />
           {error && (
             <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
@@ -651,13 +669,15 @@ export function BackupManager({ onClose }: BackupManagerProps) {
                     Automatic Backups
                   </h4>
                   <p className="text-xs text-gray-500 mb-3">
-                    Created automatically as you use the app. Last 5 are kept.
+                    Created automatically as you use the app. Keeps the latest 5, plus one per day for the last 7 days used and one per week for the last 4 weeks.
                   </p>
                   <div className="space-y-2">
-                    {autoBackups.map((backup) => (
+                    {autoBackups.map((backup) => {
+                      const isSelected = !!reconciliation && restoreFilePath === backup.path;
+                      return (
                       <div
                         key={backup.filename}
-                        className="flex items-center justify-between bg-white p-3 rounded-lg border border-amber-100"
+                        className={`flex items-center justify-between bg-white p-3 rounded-lg border ${isSelected ? 'border-red-400 ring-2 ring-red-200' : 'border-amber-100'}`}
                       >
                         <div>
                           <p className="text-sm font-medium text-gray-800">
@@ -672,10 +692,11 @@ export function BackupManager({ onClose }: BackupManagerProps) {
                           disabled={isRestoring}
                           className="px-3 py-1.5 text-sm bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors disabled:bg-amber-400 disabled:cursor-not-allowed"
                         >
-                          Restore
+                          {isSelected ? 'Selected ↓' : 'Restore'}
                         </button>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -683,14 +704,16 @@ export function BackupManager({ onClose }: BackupManagerProps) {
 
             {/* Restore Confirmation */}
             {reconciliation && (
-              <div className="p-6 bg-red-50 rounded-xl border-2 border-red-300">
+              <div ref={restoreCardRef} className="scroll-mt-6 p-6 bg-red-50 rounded-xl border-2 border-red-300">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="p-3 bg-red-100 text-red-600 rounded-lg">
                     <AlertCircle className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-gray-900 text-lg">Full Restore - Replace All Data</h3>
-                    <p className="text-sm text-red-800 mt-1">This will DELETE your current data and restore the backup</p>
+                    <h3 className="font-bold text-gray-900 text-lg">
+                      Restore backup from {new Date(reconciliation.manifest.timestamp).toLocaleString()}?
+                    </h3>
+                    <p className="text-sm text-red-800 mt-1">This overwrites your current data with this backup. Nothing happens until you press Start Full Restore.</p>
                   </div>
                 </div>
 
@@ -726,8 +749,9 @@ export function BackupManager({ onClose }: BackupManagerProps) {
                       <p className="font-semibold mb-2">What will happen:</p>
                       <ol className="list-decimal list-inside space-y-1 text-amber-800">
                         <li>You'll be asked if you want to create a safety backup of current data</li>
-                        <li>ALL current data and document files will be deleted</li>
-                        <li>ALL files from the backup will be restored</li>
+                        <li>Every file in the backup is written back, overwriting the current copy</li>
+                        <li>Panel data reverts to the backup, so changes made since then are lost</li>
+                        <li>Files not in the backup (e.g. documents added later) are left on disk, not deleted</li>
                         <li>You MUST restart the app to see the restored data</li>
                       </ol>
                     </div>
@@ -771,7 +795,7 @@ export function BackupManager({ onClose }: BackupManagerProps) {
                 <ul className="space-y-1 text-blue-800">
                   <li><strong>Full backup system:</strong> Each backup is a complete snapshot of all your data</li>
                   <li><strong>Backup:</strong> No decryption happens - files are copied as-is with your encrypted master key</li>
-                  <li><strong>Restore:</strong> REPLACES all current data with the backup (not a merge)</li>
+                  <li><strong>Restore:</strong> overwrites current data with the backup (not a merge). Files not in the backup are left on disk</li>
                   <li><strong>Safety:</strong> You'll be offered a safety backup before restore begins</li>
                   <li><strong>Password:</strong> Needed to restore (unlocks the master key in the backup)</li>
                   <li>Legacy .encrypted.json backups are still supported</li>

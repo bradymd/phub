@@ -11,6 +11,7 @@ const fsSync = require('fs');
 const os = require('os');
 const archiver = require('archiver');
 const yauzl = require('yauzl');
+const { selectBackupsToDelete } = require('./backup-retention.cjs');
 const {
   assertSelectedPath,
   atomicWriteFile,
@@ -1121,7 +1122,11 @@ ipcMain.handle('backup:createAutoBackup', async () => {
       hasMasterKey
     };
 
-    const output = fsSync.createWriteStream(outputPath);
+    // Write to a .partial file and rename when complete. The backup takes several
+    // seconds to write; listAutoBackups only shows *.phub, so a half-written
+    // archive is never listed (or offered for restore) with a truncated size.
+    const partialPath = `${outputPath}.partial`;
+    const output = fsSync.createWriteStream(partialPath);
     const archive = archiver('zip', { zlib: { level: 1 } });
 
     const archivePromise = new Promise((resolve, reject) => {
@@ -1130,23 +1135,29 @@ ipcMain.handle('backup:createAutoBackup', async () => {
       output.on('error', reject);
     });
 
-    archive.pipe(output);
-    archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
+    try {
+      archive.pipe(output);
+      archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
 
-    if (hasMasterKey) {
-      archive.file(masterKeyFile, { name: '.master.key' });
+      if (hasMasterKey) {
+        archive.file(masterKeyFile, { name: '.master.key' });
+      }
+
+      for (const file of dataFiles) {
+        archive.file(file.absolutePath, { name: `data/${file.relativePath}` });
+      }
+
+      for (const file of documentFiles) {
+        archive.file(file.absolutePath, { name: `documents/${file.relativePath}` });
+      }
+
+      await archive.finalize();
+      await archivePromise;
+      await fs.rename(partialPath, outputPath);
+    } catch (err) {
+      await fs.unlink(partialPath).catch(() => {});
+      throw err;
     }
-
-    for (const file of dataFiles) {
-      archive.file(file.absolutePath, { name: `data/${file.relativePath}` });
-    }
-
-    for (const file of documentFiles) {
-      archive.file(file.absolutePath, { name: `documents/${file.relativePath}` });
-    }
-
-    await archive.finalize();
-    await archivePromise;
 
     rememberSelectedPath(outputPath, selectedReadPaths);
     return { success: true, manifest, path: outputPath };
@@ -1170,11 +1181,10 @@ ipcMain.handle('backup:pruneAutoBackups', async (event, keep) => {
     const entries = await fs.readdir(autoBackupDir, { withFileTypes: true });
     const backupFiles = entries
       .filter(e => e.isFile() && e.name.endsWith('.phub'))
-      .map(e => e.name)
-      .sort()
-      .reverse(); // newest first (ISO timestamps sort correctly)
+      .map(e => e.name);
 
-    const toDelete = backupFiles.slice(keep);
+    // `keep` = newest backups always kept; older ones thinned to daily/weekly
+    const toDelete = selectBackupsToDelete(backupFiles, { recent: keep });
     for (const file of toDelete) {
       await fs.unlink(path.join(autoBackupDir, file));
     }
