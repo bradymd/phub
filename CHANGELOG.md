@@ -4,6 +4,11 @@ All notable changes to Personal Hub are documented here.
 
 ## [Unreleased]
 
+## [1.0.38] - 2026-12-29
+
+### Changed
+- **Vehicles**: Redesigned car details window. The registration is shown as a UK number plate with the make, model, year, colour and status beside it. MOT, Tax, Insurance and Service due dates appear as tiles at the top, saying how long is left ("Due in 12 days", "Expired 3 days ago") in green, orange or red. Details are grouped in clearer cards with labelled values, and document chips are easier to read.
+
 ## [1.0.37] - 2026-12-29
 
 ### Added
