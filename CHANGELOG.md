@@ -4,6 +4,26 @@ All notable changes to Personal Hub are documented here.
 
 ## [Unreleased]
 
+## [1.0.37] - 2026-12-29
+
+### Added
+- **Dental**: Dental plans — provider, who is covered, membership number, amount (monthly or annually), who pays, start/end dates, contact details, notes and documents. Open them with the **Dental plans** button.
+- **Health**: Plans & insurance, with the same details, including plans someone else pays for (listed but not counted as your spend). Open them with the **Plans & insurance** button.
+- **Health**: Optional "Cost to you" on each record, for visits you pay for yourself.
+- **Health & Dental**: "Spent in <year>" (visits + plans you pay for) and an all-time total, replacing Dental's all-time "Total Spent". Booked future appointments are no longer counted as spent.
+
+### Changed
+- **Health & Dental**: The large summary squares are replaced by a slim strip showing booked appointments and the next one, labelled Plans and Providers buttons, and the spend line.
+- **Health & Dental**: Appointments dated today or later count as booked, with no 30-day limit, on both the panels and the home tiles. The next appointment is highlighted in orange within 7 days, with "in N days", "tomorrow" or "today".
+- **Home screen**: Health and Dental tiles show "N booked · next <date>" as text, with an orange border when the next appointment is within 7 days.
+- **Health**: Health insurance providers are moved into Plans & insurance automatically (all details and documents kept). "Health Insurance" is no longer a provider type.
+
+### Removed
+- **Health & Dental**: Follow-up dates (Health) and "Next Appointment" dates (Dental) are no longer edited or tracked — book the follow-up as its own appointment instead. Existing values are kept and shown read-only as "Follow-up was set for".
+
+### Security
+- Decrypted copies of documents opened in an external app are now deleted when the app starts and when it quits; previously they stayed in `~/Documents/PersonalHub/temp/`.
+
 ## [1.0.36] - 2026-12-29
 
 ### Fixed
