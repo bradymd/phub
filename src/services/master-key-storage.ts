@@ -1,7 +1,7 @@
 /**
  * Cross-platform Master Key Storage
  * Stores wrapped master key in ~/Documents/PersonalHub/.master.key
- * Works with both Electron and Tauri
+ * Electron desktop app only
  */
 
 // Detect runtime environment
@@ -19,9 +19,7 @@ export async function masterKeyExists(): Promise<boolean> {
     return result.exists;
   }
 
-  // Tauri implementation
-  const { exists, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-  return await exists('PersonalHub/.master.key', { baseDir: BaseDirectory.Document });
+  throw new Error('Master key storage requires the Personal Hub desktop app');
 }
 
 /**
@@ -36,9 +34,7 @@ export async function readWrappedMasterKey(): Promise<string> {
     return result.content;
   }
 
-  // Tauri implementation
-  const { readTextFile, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-  return await readTextFile('PersonalHub/.master.key', { baseDir: BaseDirectory.Document });
+  throw new Error('Master key storage requires the Personal Hub desktop app');
 }
 
 /**
@@ -53,15 +49,5 @@ export async function writeWrappedMasterKey(wrappedKey: string): Promise<void> {
     return;
   }
 
-  // Tauri implementation
-  const { writeTextFile, mkdir, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-
-  // Ensure directory exists
-  try {
-    await mkdir('PersonalHub', { baseDir: BaseDirectory.Document, recursive: true });
-  } catch {
-    // Directory might already exist
-  }
-
-  await writeTextFile('PersonalHub/.master.key', wrappedKey, { baseDir: BaseDirectory.Document });
+  throw new Error('Master key storage requires the Personal Hub desktop app');
 }

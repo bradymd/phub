@@ -1,6 +1,6 @@
 /**
  * Cross-platform File System API
- * Provides unified API that works with both Tauri and Electron
+ * File access via the Electron preload API
  */
 
 // Type definitions for dialog options
@@ -17,7 +17,6 @@ export interface OpenDialogOptions {
 
 // Detect runtime environment
 const isElectron = typeof window !== 'undefined' && 'electronAPI' in window;
-const isTauri = typeof window !== 'undefined' && '__TAURI__' in window;
 
 /**
  * Show save file dialog
@@ -29,12 +28,6 @@ export async function showSaveDialog(options: SaveDialogOptions): Promise<string
       return null;
     }
     return result.filePath || null;
-  }
-
-  if (isTauri) {
-    const { save } = await import('@tauri-apps/plugin-dialog');
-    const filePath = await save(options);
-    return filePath;
   }
 
   throw new Error('File dialogs not supported in browser environment');
@@ -54,12 +47,6 @@ export async function showOpenDialog(
     return options.multiple ? result.filePaths || null : result.filePath || null;
   }
 
-  if (isTauri) {
-    const { open } = await import('@tauri-apps/plugin-dialog');
-    const filePath = await open(options);
-    return filePath;
-  }
-
   throw new Error('File dialogs not supported in browser environment');
 }
 
@@ -73,11 +60,6 @@ export async function readTextFile(filePath: string): Promise<string> {
       throw new Error(result.error || 'Failed to read file');
     }
     return result.content;
-  }
-
-  if (isTauri) {
-    const { readTextFile: tauriReadTextFile } = await import('@tauri-apps/plugin-fs');
-    return await tauriReadTextFile(filePath);
   }
 
   throw new Error('File operations not supported in browser environment');
@@ -95,12 +77,6 @@ export async function writeTextFile(filePath: string, content: string): Promise<
     return;
   }
 
-  if (isTauri) {
-    const { writeTextFile: tauriWriteTextFile } = await import('@tauri-apps/plugin-fs');
-    await tauriWriteTextFile(filePath, content);
-    return;
-  }
-
   throw new Error('File operations not supported in browser environment');
 }
 
@@ -111,11 +87,6 @@ export async function checkDataFileExists(relativePath: string): Promise<boolean
   if (isElectron && window.electronAPI) {
     const result = await window.electronAPI.fs.exists(relativePath);
     return result.exists;
-  }
-
-  if (isTauri) {
-    const { exists, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-    return await exists(relativePath, { baseDir: BaseDirectory.Document });
   }
 
   // In browser, check localStorage

@@ -2,7 +2,7 @@
  * Document Service
  * Handles loading and saving documents as separate encrypted files
  * Documents are stored in ~/Documents/PersonalHub/documents/{category}/
- * Works with both Electron and Tauri
+ * Electron desktop app only
  */
 
 import { encrypt, decrypt } from '../utils/crypto';
@@ -57,13 +57,7 @@ export class DocumentService {
             console.log(`Created document directory: ${dir}`);
           }
         } else {
-          // Tauri path
-          const { exists, mkdir, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-          const dirExists = await exists(dir, { baseDir: BaseDirectory.Document });
-          if (!dirExists) {
-            await mkdir(dir, { baseDir: BaseDirectory.Document, recursive: true });
-            console.log(`Created document directory: ${dir}`);
-          }
+          throw new Error('Document storage requires the Personal Hub desktop app');
         }
       }
     } catch (err) {
@@ -128,13 +122,7 @@ export class DocumentService {
         encryptedContent = readResult.content.replace(/\s/g, '');
         console.log(`[Electron] Read document from: ${filePath}, original length: ${readResult.content.length}, cleaned: ${encryptedContent.length}`);
       } else {
-        // Tauri path
-        const { exists, readTextFile, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-        const fileExists = await exists(filePath, { baseDir: BaseDirectory.Document });
-        if (!fileExists) {
-          throw new Error(`Document file not found: ${docRef.filename}`);
-        }
-        encryptedContent = await readTextFile(filePath, { baseDir: BaseDirectory.Document });
+        throw new Error('Document storage requires the Personal Hub desktop app');
       }
 
       // Decrypt to get data URL
@@ -215,10 +203,7 @@ export class DocumentService {
           throw new Error(writeResult.error || 'Failed to write file');
         }
       } else {
-        const { writeTextFile, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-        await writeTextFile(filePath, encryptedContent, {
-          baseDir: BaseDirectory.Document
-        });
+        throw new Error('Document storage requires the Personal Hub desktop app');
       }
 
       // Generate and save a thumbnail when the format supports a visual preview.
@@ -235,9 +220,7 @@ export class DocumentService {
             thumbnailPath = thumbFilename;
           }
         } else {
-          const { writeTextFile, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-          await writeTextFile(thumbFilePath, encryptedThumb, { baseDir: BaseDirectory.Document });
-          thumbnailPath = thumbFilename;
+          throw new Error('Document storage requires the Personal Hub desktop app');
         }
       }
 
@@ -283,12 +266,7 @@ export class DocumentService {
         const cleaned = readResult.content.replace(/\s/g, '');
         return await decrypt(cleaned, this.masterPassword);
       } else {
-        const { exists, readTextFile, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-        const fileExists = await exists(filePath, { baseDir: BaseDirectory.Document });
-        if (!fileExists) return undefined;
-
-        const content = await readTextFile(filePath, { baseDir: BaseDirectory.Document });
-        return await decrypt(content, this.masterPassword);
+        throw new Error('Document storage requires the Personal Hub desktop app');
       }
     } catch (err) {
       console.warn(`Failed to load thumbnail ${thumbnailPath}:`, err);
@@ -325,10 +303,7 @@ export class DocumentService {
           await window.electronAPI.docs.remove(oldThumbPath);
         }
       } else {
-        const { exists, remove, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-        if (await exists(oldThumbPath, { baseDir: BaseDirectory.Document })) {
-          await remove(oldThumbPath, { baseDir: BaseDirectory.Document });
-        }
+        throw new Error('Document storage requires the Personal Hub desktop app');
       }
     }
 
@@ -349,8 +324,7 @@ export class DocumentService {
         throw new Error(result.error || 'Failed to write thumbnail');
       }
     } else {
-      const { writeTextFile, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-      await writeTextFile(thumbFilePath, encryptedThumb, { baseDir: BaseDirectory.Document });
+      throw new Error('Document storage requires the Personal Hub desktop app');
     }
 
     console.log(`Regenerated thumbnail for ${docRef.filename} -> ${thumbFilename}`);
@@ -382,18 +356,7 @@ export class DocumentService {
           }
         }
       } else {
-        const { exists, remove, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-        const fileExists = await exists(filePath, { baseDir: BaseDirectory.Document });
-        if (fileExists) {
-          await remove(filePath, { baseDir: BaseDirectory.Document });
-        }
-        if (docRef.thumbnailPath) {
-          const thumbPath = `${this.documentsBaseDir}/${category}/${docRef.thumbnailPath}`;
-          const thumbExists = await exists(thumbPath, { baseDir: BaseDirectory.Document });
-          if (thumbExists) {
-            await remove(thumbPath, { baseDir: BaseDirectory.Document });
-          }
-        }
+        throw new Error('Document storage requires the Personal Hub desktop app');
       }
       console.log(`Deleted document: ${docRef.filename}`);
       this.notifyMutation(category, docRef.encryptedPath);
@@ -419,8 +382,7 @@ export class DocumentService {
           throw new Error(writeResult.error || 'Failed to write file');
         }
       } else {
-        const { writeTextFile, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-        await writeTextFile(filePath, encryptedContent, { baseDir: BaseDirectory.Document });
+        throw new Error('Document storage requires the Personal Hub desktop app');
       }
 
       console.log(`Re-imported document to: ${filePath}`);

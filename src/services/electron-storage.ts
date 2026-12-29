@@ -1,7 +1,7 @@
 /**
  * Electron File System Storage Service
  * Uses Electron's IPC to store encrypted data in ~/Documents/PersonalHub/
- * Mirrors TauriStorageService functionality with Electron-specific implementation
+ * Encrypted storage backed by the Electron preload API
  */
 
 import { encrypt, decrypt } from '../utils/crypto';
@@ -101,7 +101,7 @@ export class ElectronStorageService implements StorageService {
 
       const encryptedData = JSON.parse(readResult.content);
 
-      // Support both blob and individual item formats (same as Tauri version)
+      // Support both blob and individual item formats
       if (typeof encryptedData === 'string') {
         // Single encrypted blob format
         try {
@@ -160,7 +160,7 @@ export class ElectronStorageService implements StorageService {
 
       if (onProgress) onProgress(50, 100);
 
-      // Encrypt entire array as single blob (same as Tauri version)
+      // Encrypt entire array as single blob
       const allJson = JSON.stringify(wrapWithVersion(key, items));
       const encryptedBlob = await encrypt(allJson, this.masterPassword);
 

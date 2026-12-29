@@ -9,7 +9,7 @@ const path = require('path');
 const fs = require('fs').promises;
 const fsSync = require('fs');
 const os = require('os');
-const archiver = require('archiver');
+const { ZipArchive } = require('archiver');
 const yauzl = require('yauzl');
 const { selectBackupsToDelete } = require('./backup-retention.cjs');
 const {
@@ -72,7 +72,7 @@ app.commandLine.appendSwitch('lang', systemLocale);
 const hubDir = path.join(os.homedir(), 'Documents', 'PersonalHub');
 const dataDir = path.join(hubDir, 'data');
 const docsDir = path.join(hubDir, 'documents');
-// Document base dir should match Tauri's BaseDirectory.Document (~/Documents/)
+// Document base dir: ~/Documents/
 const documentsDir = path.join(os.homedir(), 'Documents');
 // Master key file location
 const masterKeyFile = path.join(hubDir, '.master.key');
@@ -809,7 +809,7 @@ ipcMain.handle('backup:create', async (event, outputPath) => {
 
     // Create ZIP archive
     const output = fsSync.createWriteStream(selectedOutputPath);
-    const archive = archiver('zip', { zlib: { level: 1 } }); // Low compression - data is already encrypted (random bytes)
+    const archive = new ZipArchive({ zlib: { level: 1 } }); // Low compression - data is already encrypted (random bytes)
 
     const archivePromise = new Promise((resolve, reject) => {
       output.on('close', resolve);
@@ -1127,7 +1127,7 @@ ipcMain.handle('backup:createAutoBackup', async () => {
     // archive is never listed (or offered for restore) with a truncated size.
     const partialPath = `${outputPath}.partial`;
     const output = fsSync.createWriteStream(partialPath);
-    const archive = archiver('zip', { zlib: { level: 1 } });
+    const archive = new ZipArchive({ zlib: { level: 1 } });
 
     const archivePromise = new Promise((resolve, reject) => {
       output.on('close', resolve);
