@@ -4,6 +4,18 @@ All notable changes to Personal Hub are documented here.
 
 ## [Unreleased]
 
+## [1.0.36] - 2026-12-29
+
+### Fixed
+- **Backup & Restore**: Clicking Restore on a backup now scrolls to the confirmation, highlights the chosen backup and shows its date. Previously the confirmation could appear off-screen, so the click seemed to do nothing. The result message now says which backup was restored.
+- **Backup & Restore**: Restore wording now matches what it does — it overwrites data with the backup and leaves files not in the backup on disk.
+- **Auto-backups**: A backup that is still being written is no longer listed (it could show a smaller size, and restoring it failed with "End of central directory record signature not found").
+- **Auto-backups**: Opening panels no longer triggers a backup; only data changes do.
+
+### Changed
+- **Auto-backups**: Keeps the newest 5 plus one per day for the last 7 days used and one per week for the last 4 weeks, instead of only the newest 5 — one busy session could previously push out all older backups.
+- Removed the unused Tauri code path and dependencies; upgraded archiver to 8.
+
 ## [1.0.35] - 2026-12-18
 
 ### Security
