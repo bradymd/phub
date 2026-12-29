@@ -4,6 +4,15 @@ const DEFAULT_AUTO_BACKUP_CHANGE_THRESHOLD = 5;
 const DEFAULT_AUTO_BACKUPS_TO_KEEP = 5;
 const CHANGE_COUNTER_KEY = 'changes_since_backup';
 
+// Stores that change from just using the app (not from editing data).
+// Writes to them must not count towards an auto-backup: opening a few
+// panels would otherwise write a full (~200 MB) backup.
+const UNTRACKED_STORES = new Set(['panel_usage']);
+
+export function shouldTrackForBackup(storeName: string): boolean {
+  return !UNTRACKED_STORES.has(storeName);
+}
+
 interface CounterStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;

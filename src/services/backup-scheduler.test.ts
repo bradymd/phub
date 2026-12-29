@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BackupScheduler } from './backup-scheduler';
+import { BackupScheduler, shouldTrackForBackup } from './backup-scheduler';
 
 function createCounterStorage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
@@ -85,5 +85,13 @@ describe('BackupScheduler', () => {
 
     expect(scheduler.getPendingChangeCount()).toBe(1);
     expect(logger.error).toHaveBeenCalled();
+  });
+});
+
+describe('shouldTrackForBackup', () => {
+  it('ignores panel usage stats but tracks real data stores', () => {
+    expect(shouldTrackForBackup('panel_usage')).toBe(false);
+    expect(shouldTrackForBackup('dental_records')).toBe(true);
+    expect(shouldTrackForBackup('medical_history')).toBe(true);
   });
 });

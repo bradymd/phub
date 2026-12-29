@@ -81,3 +81,6 @@ electron/fonts.conf
 
 # Public folder (personal data)
 public/
+
+# Output of scripts/generate-demo-data.cjs (fake data for README screenshots); regenerate as needed
+scripts/demo-output/

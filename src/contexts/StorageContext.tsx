@@ -15,7 +15,7 @@ import { DocumentService, createDocumentService } from '../services/document-ser
 import { hashPassword } from '../utils/crypto';
 import { generateMasterKey, wrapMasterKey, unwrapMasterKey, masterKeyToString } from '../services/master-key';
 import { masterKeyExists, readWrappedMasterKey, writeWrappedMasterKey } from '../services/master-key-storage';
-import { BackupScheduler } from '../services/backup-scheduler';
+import { BackupScheduler, shouldTrackForBackup } from '../services/backup-scheduler';
 
 interface StorageContextType {
   storage: StorageService;
@@ -81,7 +81,7 @@ export function StorageProvider({ masterPassword, children }: StorageProviderPro
         setMasterKeyString(keyString);
 
         // Create storage services with master key
-        setStorage(createStorageService(keyString, () => notifyDataChange()));
+        setStorage(createStorageService(keyString, (storeName) => notifyDataChange({ trackForBackup: shouldTrackForBackup(storeName) })));
         setDocumentService(createDocumentService(keyString, () => notifyDataChange({ trackForBackup: false })));
         setIsInitialized(true);
 
