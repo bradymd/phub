@@ -21,12 +21,12 @@ export interface VehicleReminderSource {
 
 export interface MedicalRecordReminderSource {
   date?: string;
-  followUpDate?: string;
+  time?: string;
 }
 
 export interface DentalRecordReminderSource {
   date?: string;
-  nextAppointmentDate?: string;
+  time?: string;
 }
 
 export interface PetReminderSource {

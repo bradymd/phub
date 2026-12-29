@@ -9,6 +9,10 @@ interface CategoryCardProps {
   onClick: () => void;
   overdue?: number;
   dueSoon?: number;
+  dueSoonLabel?: string;
+  /** Orange when true; quiet grey when false (e.g. appointments booked but not this week). */
+  dueSoonUrgent?: boolean;
+  dueSoonDetail?: string;
   color?: PanelColor;
   isHidden?: boolean;
 }
@@ -47,19 +51,22 @@ const gradientValues: Record<PanelColor, string> = {
   pink: 'linear-gradient(to right, #ec4899, #be185d)',    // pink-500 to pink-700
 };
 
-export function CategoryCard({ title, icon: Icon, description, onClick, overdue = 0, dueSoon = 0, color = 'blue', isHidden = false }: CategoryCardProps) {
+export function CategoryCard({ title, icon: Icon, description, onClick, overdue = 0, dueSoon = 0, dueSoonLabel = 'due soon', dueSoonUrgent = true, dueSoonDetail, color = 'blue', isHidden = false }: CategoryCardProps) {
   const hasReminders = overdue > 0 || dueSoon > 0;
+  const dueSoonTitle = `${dueSoon} ${dueSoonLabel}${dueSoonDetail ? `, ${dueSoonDetail}` : ''}`;
 
   return (
     <button
       onClick={onClick}
-      className="w-full h-full bg-white rounded-xl shadow-sm hover:shadow-md transition-all border border-gray-100 text-left group overflow-hidden flex flex-col"
+      className={`w-full h-full bg-white rounded-xl shadow-sm hover:shadow-md transition-all border text-left group overflow-hidden flex flex-col ${
+        dueSoonDetail && dueSoon > 0 && dueSoonUrgent ? 'border-orange-300 ring-1 ring-orange-200' : 'border-gray-100'
+      }`}
     >
       <div className="p-6 flex-1">
         <div className="flex items-start justify-between">
           <div className="flex-1">
             <div className="flex items-center gap-3 mb-2">
-              <div className={`p-2 rounded-lg ${overdue > 0 ? 'bg-red-50 text-red-600' : dueSoon > 0 ? 'bg-orange-50 text-orange-600' : 'bg-blue-50 text-blue-600'}`}>
+              <div className={`p-2 rounded-lg ${overdue > 0 ? 'bg-red-50 text-red-600' : dueSoon > 0 && dueSoonUrgent ? 'bg-orange-50 text-orange-600' : 'bg-blue-50 text-blue-600'}`}>
                 <Icon className="w-6 h-6" />
               </div>
               <h3 className="text-gray-900">{title}</h3>
@@ -76,8 +83,8 @@ export function CategoryCard({ title, icon: Icon, description, onClick, overdue 
                       {overdue}
                     </span>
                   )}
-                  {dueSoon > 0 && (
-                    <span className="flex items-center gap-1 px-2 py-0.5 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
+                  {dueSoon > 0 && !dueSoonDetail && (
+                    <span title={dueSoonTitle} className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${dueSoonUrgent ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-600'}`}>
                       <Calendar className="w-3 h-3" />
                       {dueSoon}
                     </span>
@@ -86,6 +93,12 @@ export function CategoryCard({ title, icon: Icon, description, onClick, overdue 
               )}
             </div>
             <p className="text-gray-500 text-sm">{description}</p>
+            {dueSoon > 0 && dueSoonDetail && (
+              <p className={`mt-2 flex items-center gap-1.5 text-sm ${dueSoonUrgent ? 'text-orange-700 font-semibold' : 'text-gray-600'}`}>
+                <Calendar className="w-4 h-4 flex-shrink-0" />
+                {dueSoon} {dueSoonLabel} · {dueSoonDetail}
+              </p>
+            )}
           </div>
           <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-blue-600 transition-colors" />
         </div>

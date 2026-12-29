@@ -13,6 +13,8 @@ export const STORAGE_KEYS = [
   'medical_history',
   'medical_profile',
   'dental_records',
+  'dental_plans',
+  'health_plans',
   'pets',
   'holiday_plans',
   'user_files',

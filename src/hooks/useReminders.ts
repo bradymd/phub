@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useStorage, useDataVersion } from '../contexts/StorageContext';
 import { isPastDate, isDueSoon } from '../utils/dates';
+import { summariseBooked, describeNext } from '../utils/appointments';
 import {
   PropertyReminderSource,
   VehicleReminderSource,
@@ -13,6 +14,21 @@ import {
 export interface ReminderCounts {
   overdue: number;
   dueSoon: number;
+  /** Highlight the dueSoon badge (default true). Health/Dental: only when the next appointment is within 7 days. */
+  dueSoonUrgent?: boolean;
+  /** Extra detail for the badge tooltip, e.g. "next Tue 6 Jan". */
+  dueSoonDetail?: string;
+}
+
+/** Badge counts for booked appointments (records dated today or later). */
+function bookedReminders(records: { date?: string; time?: string }[]): ReminderCounts {
+  const { count, next, nextIsSoon } = summariseBooked(records);
+  return {
+    overdue: 0,
+    dueSoon: count,
+    dueSoonUrgent: nextIsSoon,
+    dueSoonDetail: next ? describeNext(next, nextIsSoon) : undefined,
+  };
 }
 
 export interface PanelReminders {
@@ -139,20 +155,8 @@ export function useReminders(): PanelReminders {
         // Load medical records
         try {
           const records = await storage.get<MedicalRecordReminderSource>('medical_history');
-          records.forEach((record) => {
-            // Check for upcoming appointments (date is in the future within 30 days)
-            if (record.date && isDueSoon(record.date)) {
-              newReminders.health.dueSoon++;
-            }
-            // Check for follow-up dates
-            if (record.followUpDate) {
-              if (isPastDate(record.followUpDate)) {
-                newReminders.health.overdue++;
-              } else if (isDueSoon(record.followUpDate)) {
-                newReminders.health.dueSoon++;
-              }
-            }
-          });
+          // Booked appointments: records dated today or later (no time limit).
+          newReminders.health = bookedReminders(records);
         } catch (e) {
           // Medical records store might not exist yet
         }
@@ -160,20 +164,8 @@ export function useReminders(): PanelReminders {
         // Load dental records
         try {
           const dentalRecords = await storage.get<DentalRecordReminderSource>('dental_records');
-          dentalRecords.forEach((record) => {
-            // Check for upcoming appointments (date is in the future within 30 days)
-            if (record.date && isDueSoon(record.date)) {
-              newReminders.dental.dueSoon++;
-            }
-            // Check for next appointment dates
-            if (record.nextAppointmentDate) {
-              if (isPastDate(record.nextAppointmentDate)) {
-                newReminders.dental.overdue++;
-              } else if (isDueSoon(record.nextAppointmentDate)) {
-                newReminders.dental.dueSoon++;
-              }
-            }
-          });
+          // Booked appointments: records dated today or later (no time limit).
+          newReminders.dental = bookedReminders(dentalRecords);
         } catch (e) {
           // Dental records store might not exist yet
         }

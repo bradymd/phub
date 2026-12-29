@@ -4,6 +4,16 @@ import { useStorage, useDocumentService } from '../../contexts/StorageContext';
 import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { formatDateUK, isPastDate, isDueSoon } from '../../utils/dates';
+import { summariseBooked, describeNext } from '../../utils/appointments';
+import { Plan, summariseSpend, todayISO } from '../../utils/plans';
+import { PlanDialog, PlansSection } from '../../components/plans/Plans';
+import { insuranceProviderToPlan } from '../../utils/insurance-migration';
+
+const HEALTH_PLANS_STORE = 'health_plans';
+const HEALTH_PLAN_KINDS = ['Medical insurance', 'Private GP plan', 'Cash plan', 'Other'];
+
+const formatGBP = (amount: number) =>
+  new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(amount);
 import { dataUrlToBlobUrl, dataUrlToText, downloadDataUrl } from '../../utils/blob';
 import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 import { sortMedicalRecords } from './medical-record-sorting';
@@ -47,6 +57,7 @@ interface MedicalRecord {
   notes: string;
   treatment: string;
   outcome: string;
+  cost?: number; // What you paid (leave empty if covered by NHS or insurance)
   followUpDate?: string; // Date for follow-up appointment or next check
   followUpTime?: string;
   attachments: string[]; // Legacy: Filenames only (for backwards compatibility)
@@ -79,6 +90,7 @@ const emptyRecord = {
   notes: '',
   treatment: '',
   outcome: '',
+  cost: undefined as number | undefined,
   followUpDate: '',
   followUpTime: '',
   attachments: [],
@@ -99,20 +111,26 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
   const [searchQuery, setSearchQuery] = useState('');
   const [viewingDocument, setViewingDocument] = useState<{ docRef: DocumentReference; dataUrl: string; blobUrl: string; textContent?: string } | null>(null);
   const [loadingDocument, setLoadingDocument] = useState(false);
-  const [showSummary, setShowSummary] = useState(true);
 
   // Medical Profile state
   const [medicalProfile, setMedicalProfile] = useState<MedicalProfile>({});
   const [editingProfile, setEditingProfile] = useState(false);
   const [showProviders, setShowProviders] = useState(false);
+  const [showPlans, setShowPlans] = useState(false);
   const [editingProvider, setEditingProvider] = useState<HealthcareProvider | null>(null);
   const [addingProvider, setAddingProvider] = useState(false);
   const [expandedProvider, setExpandedProvider] = useState<string | null>(null);
   const [expandedNHSInfo, setExpandedNHSInfo] = useState(true);
 
+  // Plans & insurance
+  const [plans, setPlans] = useState<Plan[]>([]);
+  // undefined = dialog closed, null = adding, plan = editing
+  const [planDialog, setPlanDialog] = useState<Plan | null | undefined>(undefined);
+
   useEffect(() => {
     loadRecords();
     loadMedicalProfile();
+    loadPlans();
   }, []);
 
   useEffect(() => {
@@ -175,14 +193,72 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
     }
   };
 
+  const loadPlans = async () => {
+    try {
+      setPlans(await storage.get<Plan>(HEALTH_PLANS_STORE));
+    } catch (err) {
+      console.error('Error loading health plans:', err);
+    }
+  };
+
+  const savePlan = async (plan: Plan, isNew: boolean) => {
+    try {
+      setError('');
+      if (isNew) await storage.add(HEALTH_PLANS_STORE, plan);
+      else await storage.update(HEALTH_PLANS_STORE, plan.id, plan);
+      await loadPlans();
+    } catch (err) {
+      setError(`Failed to save plan: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const deletePlan = async (plan: Plan) => {
+    if (!window.confirm(`Delete ${plan.provider || plan.kind || 'this plan'}${plan.memberName ? ` (${plan.memberName})` : ''}? Its payments will no longer be counted in what you've spent.`)) return;
+    try {
+      setError('');
+      await storage.delete(HEALTH_PLANS_STORE, plan.id);
+      if (plan.documents?.length) {
+        await documentService.deleteDocuments('medical', plan.documents);
+      }
+      await loadPlans();
+    } catch (err) {
+      setError(`Failed to delete plan: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const loadMedicalProfile = async () => {
     try {
       const profiles = await storage.get<MedicalProfile>('medical_profile');
       if (profiles.length > 0) {
         setMedicalProfile(profiles[0]);
+        await moveInsuranceProvidersToPlans(profiles[0]);
       }
     } catch (err) {
       console.error('Error loading medical profile:', err);
+    }
+  };
+
+  // Insurance used to be a provider type; it now lives in Plans & insurance.
+  // Copy each insurance provider to a plan (stable id, so never duplicated),
+  // then remove it from the providers list. Runs once; later loads find none.
+  const moveInsuranceProvidersToPlans = async (profile: MedicalProfile) => {
+    const insurers = (profile.providers || []).filter(p => p.type === 'insurance');
+    if (insurers.length === 0) return;
+    try {
+      const existingIds = new Set((await storage.get<Plan>(HEALTH_PLANS_STORE)).map(p => p.id));
+      for (const provider of insurers) {
+        const plan = insuranceProviderToPlan(provider);
+        if (!existingIds.has(plan.id)) {
+          await storage.add(HEALTH_PLANS_STORE, plan);
+        }
+      }
+      const remaining: MedicalProfile = { ...profile, providers: (profile.providers || []).filter(p => p.type !== 'insurance') };
+      await storage.update('medical_profile', profile.id as string, { ...remaining, id: profile.id as string });
+      setMedicalProfile(remaining);
+      await loadPlans();
+      console.log(`Moved ${insurers.length} insurance provider(s) to Plans & insurance`);
+    } catch (err) {
+      console.error('Failed to move insurance providers to plans:', err);
     }
   };
 
@@ -254,19 +330,6 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
       if (expandedRecord === id) setExpandedRecord(null);
     } catch (err) {
       setError('Failed to delete record');
-      console.error(err);
-    }
-  };
-
-  const markFollowUpComplete = async (id: string) => {
-    try {
-      setError('');
-      const record = records.find(r => r.id === id);
-      if (!record) return;
-      await storage.update('medical_history', id, { ...record, followUpDate: '', followUpTime: '' });
-      await loadRecords();
-    } catch (err) {
-      setError('Failed to mark follow-up complete');
       console.error(err);
     }
   };
@@ -499,8 +562,6 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
     return 'Other';
   };
 
-  const specialties = [...new Set(filteredRecords.map(r => r.specialty).filter(Boolean))];
-  const facilities = [...new Set(filteredRecords.map(r => extractFacility(r.provider)).filter(Boolean))];
 
   if (isLoading) {
     return (
@@ -521,16 +582,6 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
           icon={Heart}
           gradient="from-rose-500 to-rose-700"
           search={{ value: searchQuery, onChange: setSearchQuery, placeholder: 'Search medical records...' }}
-          summary={{ shown: showSummary, onToggle: () => setShowSummary(!showSummary) }}
-          extraActions={
-            <button
-              onClick={() => setShowProviders(!showProviders)}
-              className="p-2 bg-white/10 rounded-lg hover:bg-white/20 transition-colors"
-              title={showProviders ? 'Hide providers' : 'Show providers'}
-            >
-              <Stethoscope className="w-4 h-4 text-white" />
-            </button>
-          }
           onAdd={() => setShowAddForm(!showAddForm)}
           addLabel="Add Record"
           onClose={onClose}
@@ -542,81 +593,75 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
           </div>
         )}
 
-        {showSummary && (
+        {/* Summary strip: appointments first, then labelled buttons for plans and providers */}
         <div className="px-6 py-3 bg-gradient-to-br from-rose-50 to-rose-100 border-b border-gray-200">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="bg-white rounded-lg p-3 shadow-sm">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-red-100 text-red-600 rounded-lg">
-                  <Heart className="w-5 h-5" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {(() => {
+              const { count, next, nextIsSoon } = summariseBooked(records);
+              if (!next) {
+                return (
+                  <div className="flex items-center gap-2 text-gray-500">
+                    <Calendar className="w-5 h-5" />
+                    <span className="text-sm">No appointments booked</span>
+                  </div>
+                );
+              }
+              return (
+                <div className={`flex items-center gap-2 ${nextIsSoon ? 'text-orange-700' : 'text-gray-800'}`}>
+                  <Calendar className="w-5 h-5 flex-shrink-0" />
+                  <span className={`text-sm ${nextIsSoon ? 'font-semibold' : 'font-medium'}`}>
+                    {count} appointment{count > 1 ? 's' : ''} booked · {describeNext(next, nextIsSoon)}, {next.condition}
+                  </span>
                 </div>
-                <p className="text-sm text-gray-600">Total Records</p>
-              </div>
-              <p className="text-gray-900">{filteredRecords.length}</p>
-            </div>
-            <div className="bg-white rounded-lg p-3 shadow-sm">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-purple-100 text-purple-600 rounded-lg">
-                  <Stethoscope className="w-5 h-5" />
-                </div>
-                <p className="text-sm text-gray-600">Specialties</p>
-              </div>
-              <p className="text-gray-900">{specialties.length}</p>
-            </div>
-            <div className="bg-white rounded-lg p-3 shadow-sm">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-blue-100 text-blue-600 rounded-lg">
-                  <Hospital className="w-5 h-5" />
-                </div>
-                <p className="text-sm text-gray-600">Facilities</p>
-              </div>
-              <p className="text-gray-900">{facilities.length}</p>
-            </div>
-            <div className="bg-white rounded-lg p-3 shadow-sm">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-green-100 text-green-600 rounded-lg">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <p className="text-sm text-gray-600">Attachments</p>
-              </div>
-              <p className="text-gray-900">{filteredRecords.reduce((sum, r) => sum + ((r.documents?.length || 0) + (r.attachments?.length || 0)), 0)}</p>
+              );
+            })()}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowPlans(!showPlans)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+                  showPlans ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'
+                }`}
+              >
+                <Shield className="w-4 h-4" />
+                Plans & insurance ({plans.length})
+              </button>
+              <button
+                onClick={() => setShowProviders(!showProviders)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+                  showProviders ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-blue-700 border-blue-200 hover:bg-blue-50'
+                }`}
+              >
+                <Stethoscope className="w-4 h-4" />
+                Providers ({medicalProfile.providers?.length || 0})
+              </button>
             </div>
           </div>
-
-          {/* Appointment & Follow-up Reminders */}
           {(() => {
-            // Upcoming appointments (date is in the future and within 30 days)
-            const upcomingAppointments = records.filter(r => r.date && isDueSoon(r.date)).length;
-            // Overdue follow-ups
-            const overdueFollowUps = records.filter(r => r.followUpDate && isPastDate(r.followUpDate)).length;
-            // Follow-ups due soon
-            const dueSoonFollowUps = records.filter(r => r.followUpDate && isDueSoon(r.followUpDate) && !isPastDate(r.followUpDate)).length;
-
-            if (upcomingAppointments === 0 && overdueFollowUps === 0 && dueSoonFollowUps === 0) return null;
+            const spend = summariseSpend(records, plans, todayISO());
+            if (!spend.since) return null;
             return (
-              <div className="mt-3 flex flex-wrap gap-4">
-                {upcomingAppointments > 0 && (
-                  <div className="flex items-center gap-2 text-orange-600">
-                    <Calendar className="w-4 h-4" />
-                    <span className="text-sm font-medium">{upcomingAppointments} upcoming appointment{upcomingAppointments > 1 ? 's' : ''}</span>
-                  </div>
-                )}
-                {overdueFollowUps > 0 && (
-                  <div className="flex items-center gap-2 text-red-600">
-                    <AlertCircle className="w-4 h-4" />
-                    <span className="text-sm font-medium">{overdueFollowUps} overdue follow-up{overdueFollowUps > 1 ? 's' : ''}</span>
-                  </div>
-                )}
-                {dueSoonFollowUps > 0 && (
-                  <div className="flex items-center gap-2 text-orange-600">
-                    <Calendar className="w-4 h-4" />
-                    <span className="text-sm font-medium">{dueSoonFollowUps} follow-up{dueSoonFollowUps > 1 ? 's' : ''} due soon</span>
-                  </div>
-                )}
-              </div>
+              <p className="mt-2 text-xs text-gray-600">
+                Spent in {spend.year}: <span className="font-semibold text-gray-800">{formatGBP(spend.yearVisits + spend.yearPlans)}</span>
+                {' '}({formatGBP(spend.yearVisits)} visits + {formatGBP(spend.yearPlans)} plans)
+                {' · '}all time {formatGBP(spend.allTimeVisits + spend.allTimePlans)} since {new Date(spend.since + 'T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
+              </p>
             );
           })()}
         </div>
+
+        {showPlans && (
+          <div className="px-6 pt-4 bg-rose-50/40 border-b border-rose-100 max-h-[50vh] overflow-y-auto">
+            <PlansSection
+              title="Plans & insurance"
+              emptyText="No plans added. Add private GP plans and medical insurance, including ones someone else pays for."
+              accent="rose"
+              onViewDocument={viewFile}
+              plans={plans}
+              onAdd={() => setPlanDialog(null)}
+              onEdit={plan => setPlanDialog(plan)}
+              onDelete={deletePlan}
+            />
+          </div>
         )}
 
         {/* Healthcare Providers Section */}
@@ -1025,30 +1070,18 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                   placeholder="Outcome..."
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"
                 />
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      <Calendar className="w-4 h-4 inline mr-1" />
-                      Follow-up Date (optional)
-                    </label>
-                    <input
-                      type="date"
-                      value={newRecord.followUpDate || ''}
-                      onChange={(e) => setNewRecord({ ...newRecord, followUpDate: e.target.value })}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Follow-up Time (optional)</label>
-                    <input
-                      type="time"
-                      value={newRecord.followUpTime || ''}
-                      onChange={(e) => setNewRecord({ ...newRecord, followUpTime: e.target.value })}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Cost to you (£)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={newRecord.cost ?? ''}
+                    onChange={(e) => setNewRecord({ ...newRecord, cost: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
+                    placeholder="Leave empty if covered by NHS or insurance"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"
+                  />
                 </div>
-
                 {/* Document upload section */}
                 <div className="space-y-2">
                   {newRecord.documents && newRecord.documents.length > 0 && (
@@ -1144,19 +1177,7 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                               {isUpcoming && (
                                 <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs ${isUpcomingSoon ? 'bg-orange-100 text-orange-700' : 'bg-teal-100 text-teal-700'}`}>
                                   <Calendar className="w-3 h-3" />
-                                  Upcoming
-                                </span>
-                              )}
-                              {record.followUpDate && isPastDate(record.followUpDate) && (
-                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs bg-red-100 text-red-700">
-                                  <AlertCircle className="w-3 h-3" />
-                                  Follow-up Overdue
-                                </span>
-                              )}
-                              {record.followUpDate && isDueSoon(record.followUpDate) && !isPastDate(record.followUpDate) && (
-                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs bg-orange-100 text-orange-700">
-                                  <Calendar className="w-3 h-3" />
-                                  Follow-up Due
+                                  Booked
                                 </span>
                               )}
                             </div>
@@ -1201,53 +1222,16 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                                     <p className="text-gray-700">{record.outcome}</p>
                                   </div>
                                 )}
+                                {record.cost != null && record.cost > 0 && (
+                                  <div>
+                                    <p className="text-gray-500 font-medium mb-1">Cost to you:</p>
+                                    <p className="text-gray-700">{formatGBP(record.cost)}</p>
+                                  </div>
+                                )}
                                 {record.followUpDate && (
-                                  <div className={`p-3 rounded-lg ${
-                                    isPastDate(record.followUpDate)
-                                      ? 'bg-red-50 border border-red-200'
-                                      : isDueSoon(record.followUpDate)
-                                      ? 'bg-orange-50 border border-orange-200'
-                                      : 'bg-blue-50 border border-blue-200'
-                                  }`}>
-                                    <div className="flex items-center justify-between">
-                                      <p className={`font-medium flex items-center gap-1 ${
-                                        isPastDate(record.followUpDate)
-                                          ? 'text-red-700'
-                                          : isDueSoon(record.followUpDate)
-                                          ? 'text-orange-700'
-                                          : 'text-blue-700'
-                                      }`}>
-                                        <Calendar className="w-4 h-4" />
-                                        Follow-up Date:
-                                      </p>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          markFollowUpComplete(record.id);
-                                        }}
-                                        className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 rounded text-xs hover:bg-green-200 transition-colors"
-                                        title="Mark follow-up as complete"
-                                      >
-                                        <CheckCircle className="w-3 h-3" />
-                                        Mark as complete
-                                      </button>
-                                    </div>
-                                    <p className={`mt-1 ${
-                                      isPastDate(record.followUpDate)
-                                        ? 'text-red-700'
-                                        : isDueSoon(record.followUpDate)
-                                        ? 'text-orange-700'
-                                        : 'text-gray-700'
-                                    }`}>
-                                      {new Date(record.followUpDate).toLocaleDateString('en-GB', {
-                                        weekday: 'long',
-                                        year: 'numeric',
-                                        month: 'long',
-                                        day: 'numeric'
-                                      })}{record.followUpTime && ` at ${record.followUpTime}`}
-                                      {isPastDate(record.followUpDate) && ' (Overdue)'}
-                                      {isDueSoon(record.followUpDate) && !isPastDate(record.followUpDate) && ' (Due Soon)'}
-                                    </p>
+                                  <div>
+                                    <p className="text-gray-500 font-medium mb-1">Follow-up was set for:</p>
+                                    <p className="text-gray-700">{formatDateUK(record.followUpDate)}{record.followUpTime && ` at ${record.followUpTime}`}</p>
                                   </div>
                                 )}
                                 {/* New documents with embedded data */}
@@ -1457,28 +1441,17 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    <Calendar className="w-4 h-4 inline mr-1" />
-                    Follow-up Date (optional)
-                  </label>
-                  <input
-                    type="date"
-                    value={editingRecord.followUpDate || ''}
-                    onChange={(e) => setEditingRecord({ ...editingRecord, followUpDate: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Follow-up Time (optional)</label>
-                  <input
-                    type="time"
-                    value={editingRecord.followUpTime || ''}
-                    onChange={(e) => setEditingRecord({ ...editingRecord, followUpTime: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                  />
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Cost to you (£)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={editingRecord.cost ?? ''}
+                  onChange={(e) => setEditingRecord({ ...editingRecord, cost: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
+                  placeholder="Leave empty if covered by NHS or insurance"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                />
               </div>
 
               {/* Document upload section */}
@@ -1635,6 +1608,20 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
         </div>
       )}
 
+      {planDialog !== undefined && (
+        <PlanDialog
+          plan={planDialog}
+          members={[]}
+          kinds={HEALTH_PLAN_KINDS}
+          noun="plan"
+          accent="rose"
+          category="medical"
+          onViewDocument={viewFile}
+          onSave={savePlan}
+          onClose={() => setPlanDialog(undefined)}
+        />
+      )}
+
       {/* Add Provider Modal */}
       {addingProvider && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -1673,7 +1660,6 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                     <option value="nhs_surgery">NHS Surgery</option>
                     <option value="private_gp">Private GP</option>
                     <option value="private_specialist">Private Specialist</option>
-                    <option value="insurance">Health Insurance</option>
                   </select>
                 </div>
 
@@ -1808,7 +1794,6 @@ export function MedicalHistoryManagerSecure({ onClose }: MedicalHistoryManagerSe
                   <option value="nhs_surgery">NHS Surgery</option>
                   <option value="private_gp">Private GP</option>
                   <option value="private_specialist">Private Specialist</option>
-                  <option value="insurance">Health Insurance</option>
                 </select>
               </div>
 

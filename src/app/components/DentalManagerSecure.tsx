@@ -1,12 +1,17 @@
 import { useState, useEffect } from 'react';
-import { X, Plus, Trash, Smile, Calendar, Edit2, FileText, Search, AlertCircle, Upload, Eye, EyeOff, Download, User, Building, Phone, MapPin, Printer, Grid3x3, List, CheckCircle } from 'lucide-react';
+import { X, Plus, Trash, Smile, Calendar, Edit2, FileText, Search, AlertCircle, Upload, Eye, EyeOff, Download, User, Building, Phone, MapPin, Printer, Grid3x3, List, CheckCircle, CreditCard } from 'lucide-react';
 import { useStorage, useDocumentService } from '../../contexts/StorageContext';
 import { PdfJsViewer } from './PdfJsViewer';
 import { DocumentReference } from '../../services/document-service';
 import { formatDateUK, isPastDate, isDueSoon } from '../../utils/dates';
+import { summariseBooked, describeNext } from '../../utils/appointments';
 import { dataUrlToBlobUrl, downloadDataUrl } from '../../utils/blob';
 import { PanelBanner, PanelFrame } from '../../components/ui/PanelParts';
 import { sortMedicalRecords } from './medical-record-sorting';
+import { Plan, summariseSpend, todayISO } from '../../utils/plans';
+import { PlanDialog, PlansSection } from '../../components/plans/Plans';
+
+const DENTAL_PLANS_STORE = 'dental_plans';
 
 interface DentalPractice {
   id: string;
@@ -218,26 +223,6 @@ function RecordForm({
                   <option value="other">Other</option>
                 </select>
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Next Appointment Date</label>
-                <input
-                  type="date"
-                  value={record.nextAppointmentDate || ''}
-                  onChange={(e) => onFieldChange('nextAppointmentDate', e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Next Appointment Time</label>
-                <input
-                  type="time"
-                  value={record.nextAppointmentTime || ''}
-                  onChange={(e) => onFieldChange('nextAppointmentTime', e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                />
-              </div>
             </div>
 
             <div className="mt-4">
@@ -437,10 +422,9 @@ interface ViewModalProps {
   onEdit: () => void;
   onPrint: () => void;
   onViewDocument: (doc: DocumentReference) => void;
-  onMarkComplete: () => void;
 }
 
-function ViewModal({ record, onClose, onEdit, onPrint, onViewDocument, onMarkComplete }: ViewModalProps) {
+function ViewModal({ record, onClose, onEdit, onPrint, onViewDocument }: ViewModalProps) {
   return (
     <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
@@ -555,37 +539,15 @@ function ViewModal({ record, onClose, onEdit, onPrint, onViewDocument, onMarkCom
             </div>
           </div>
 
-          {/* Next Appointment */}
+          {/* Legacy "next appointment" date (no longer tracked or editable) */}
           {record.nextAppointmentDate && (
             <div>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">
-                  Next Appointment
-                </h3>
-                <button
-                  onClick={onMarkComplete}
-                  className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 rounded text-xs hover:bg-green-200 transition-colors"
-                  title="Mark appointment as complete"
-                >
-                  <CheckCircle className="w-3 h-3" />
-                  Mark as complete
-                </button>
-              </div>
-              <div className="flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">
+                Follow-up was set for
+              </h3>
+              <div className="flex items-center gap-2 text-gray-700">
                 <Calendar className="w-4 h-4 text-gray-400" />
-                <span className="font-medium">
-                  {formatDateUK(record.nextAppointmentDate)}{record.nextAppointmentTime && ` at ${record.nextAppointmentTime}`}
-                </span>
-                {isDueSoon(record.nextAppointmentDate) && (
-                  <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
-                    Coming up
-                  </span>
-                )}
-                {isPastDate(record.nextAppointmentDate) && (
-                  <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-medium">
-                    Overdue
-                  </span>
-                )}
+                {formatDateUK(record.nextAppointmentDate)}{record.nextAppointmentTime && ` at ${record.nextAppointmentTime}`}
               </div>
             </div>
           )}
@@ -635,10 +597,13 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewingDocument, setViewingDocument] = useState<{ docRef: DocumentReference; dataUrl: string; blobUrl: string } | null>(null);
   const [loadingDocument, setLoadingDocument] = useState(false);
-  const [showSummary, setShowSummary] = useState(true);
+  const [showPlans, setShowPlans] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const [savedPractices, setSavedPractices] = useState<DentalPractice[]>([]);
   const [savedPatients, setSavedPatients] = useState<string[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  // undefined = dialog closed, null = adding a new plan, plan = editing it
+  const [planDialog, setPlanDialog] = useState<Plan | null | undefined>(undefined);
 
   useEffect(() => {
     loadRecords();
@@ -674,11 +639,37 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
       setError('');
       const data = await storage.get<DentalRecord>('dental_records');
       setRecords(data);
+      setPlans(await storage.get<Plan>(DENTAL_PLANS_STORE));
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
       setError(`Failed to load dental records: ${errorMsg}`);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const savePlan = async (plan: Plan, isNew: boolean) => {
+    try {
+      setError('');
+      if (isNew) await storage.add(DENTAL_PLANS_STORE, plan);
+      else await storage.update(DENTAL_PLANS_STORE, plan.id, plan);
+      setPlans(await storage.get<Plan>(DENTAL_PLANS_STORE));
+    } catch (err) {
+      setError(`Failed to save dental plan: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const deletePlan = async (id: string) => {
+    try {
+      setError('');
+      const plan = plans.find(p => p.id === id);
+      await storage.delete(DENTAL_PLANS_STORE, id);
+      if (plan?.documents?.length) {
+        await documentService.deleteDocuments('dental', plan.documents);
+      }
+      setPlans(await storage.get<Plan>(DENTAL_PLANS_STORE));
+    } catch (err) {
+      setError(`Failed to delete dental plan: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -744,18 +735,6 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
       if (expandedRecord === id) setExpandedRecord(null);
     } catch (err) {
       setError('Failed to delete record');
-    }
-  };
-
-  const markNextAppointmentComplete = async (id: string) => {
-    try {
-      setError('');
-      const record = records.find(r => r.id === id);
-      if (!record) return;
-      await storage.update('dental_records', id, { ...record, nextAppointmentDate: '', nextAppointmentTime: '' });
-      await loadRecords();
-    } catch (err) {
-      setError('Failed to mark appointment complete');
     }
   };
 
@@ -905,7 +884,7 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
           <div><span class="label">Cost:</span><span class="value">${formatCurrency(record.cost)}</span></div>
           <div><span class="label">Payment Method:</span><span class="value">${getPaymentLabel(record.paymentMethod)}</span></div>
         </div>
-        ${record.nextAppointmentDate ? `<div class="section"><h2>Next Appointment</h2><div><span class="label">Date:</span><span class="value">${formatDateUK(record.nextAppointmentDate)}${record.nextAppointmentTime ? ` at ${record.nextAppointmentTime}` : ''}</span></div></div>` : ''}
+        ${record.nextAppointmentDate ? `<div class="section"><h2>Follow-up was set for</h2><div><span class="label">Date:</span><span class="value">${formatDateUK(record.nextAppointmentDate)}${record.nextAppointmentTime ? ` at ${record.nextAppointmentTime}` : ''}</span></div></div>` : ''}
         ${record.notes ? `<div class="section"><h2>Notes</h2><p>${record.notes}</p></div>` : ''}
         <div style="margin-top: 40px; font-size: 12px; color: #94a3b8;">
           Printed from Personal Hub on ${new Date().toLocaleDateString('en-GB')}
@@ -934,12 +913,12 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
     );
   });
 
-  const totalCost = records.reduce((sum, r) => sum + (r.cost || 0), 0);
-  // Upcoming = appointments whose own date is today or later (matches the home-screen reminder logic)
-  const upcomingAppointments = records.filter(r => isFutureDate(r.date)).length;
-  // Overdue = a planned follow-up (Next Appointment Date) that has now passed
-  const overdueAppointments = records.filter(r => r.nextAppointmentDate && isPastDate(r.nextAppointmentDate)).length;
-  const uniquePatients = new Set(records.map(r => r.patientName)).size;
+  // Spend so far: past visits plus plan payments already due (future bookings excluded)
+  const spend = summariseSpend(records, plans, todayISO());
+  const yearTotal = spend.yearVisits + spend.yearPlans;
+  const allTimeTotal = spend.allTimeVisits + spend.allTimePlans;
+  // Booked appointments = records dated today or later (same rule as the home-screen badge)
+  const booked = summariseBooked(records);
 
   const expandedRecordData = expandedRecord ? records.find(r => r.id === expandedRecord) : null;
 
@@ -953,7 +932,6 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
           gradient="from-teal-500 to-teal-700"
           search={{ value: searchQuery, onChange: setSearchQuery, placeholder: 'Search records...' }}
           view={{ mode: viewMode, onChange: setViewMode }}
-          summary={{ shown: showSummary, onToggle: () => setShowSummary(!showSummary) }}
           onAdd={() => {
             setNewRecord({ ...emptyRecord });
             setShowAddForm(true);
@@ -962,6 +940,60 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
           onClose={onClose}
           className="flex-shrink-0"
         />
+
+        {/* Summary strip: appointments first, then a labelled button for plans */}
+        <div className="flex-shrink-0 px-6 py-3 bg-gradient-to-br from-teal-50 to-cyan-50 border-b border-gray-200">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {booked.next ? (
+              <div className={`flex items-center gap-2 ${booked.nextIsSoon ? 'text-orange-700' : 'text-gray-800'}`}>
+                <Calendar className="w-5 h-5 flex-shrink-0" />
+                <span className={`text-sm ${booked.nextIsSoon ? 'font-semibold' : 'font-medium'}`}>
+                  {booked.count} appointment{booked.count > 1 ? 's' : ''} booked · {describeNext(booked.next, booked.nextIsSoon)}, {booked.next.patientName}
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-gray-500">
+                <Calendar className="w-5 h-5" />
+                <span className="text-sm">No appointments booked</span>
+              </div>
+            )}
+            <button
+              onClick={() => setShowPlans(!showPlans)}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
+                showPlans ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-teal-700 border-teal-200 hover:bg-teal-50'
+              }`}
+            >
+              <CreditCard className="w-4 h-4" />
+              Dental plans ({plans.length})
+            </button>
+          </div>
+          {spend.since && (
+            <p className="mt-2 text-xs text-gray-600">
+              Spent in {spend.year}: <span className="font-semibold text-gray-800">{formatCurrency(yearTotal)}</span>
+              {' '}({formatCurrency(spend.yearVisits)} visits + {formatCurrency(spend.yearPlans)} plans)
+              {' · '}all time {formatCurrency(allTimeTotal)} since {new Date(spend.since + 'T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
+            </p>
+          )}
+        </div>
+
+        {showPlans && (
+          <div className="flex-shrink-0 px-6 pt-4 bg-teal-50/40 border-b border-teal-100 max-h-[50vh] overflow-y-auto">
+            <PlansSection
+              title="Dental plans"
+              emptyText="No plans added. Add each family member's plan so its cost counts towards what you've spent."
+              accent="teal"
+              onViewDocument={viewFile}
+              plans={plans}
+              onAdd={() => setPlanDialog(null)}
+              onEdit={plan => setPlanDialog(plan)}
+              onDelete={plan => {
+                if (window.confirm(`Delete ${plan.memberName || plan.provider}'s dental plan? Its payments will no longer be counted in what you've spent.`)) {
+                  deletePlan(plan.id);
+                }
+              }}
+            />
+          </div>
+        )}
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto min-h-0 p-6">
@@ -978,41 +1010,6 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
             </div>
           ) : (
             <>
-              {showSummary && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                  <div className="bg-gradient-to-br from-teal-50 to-cyan-50 rounded-xl p-4 border border-teal-100">
-                    <p className="text-sm text-teal-600 font-medium">Total Records</p>
-                    <p className="text-2xl font-bold text-teal-700">{records.length}</p>
-                  </div>
-                  <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-4 border border-blue-100">
-                    <p className="text-sm text-blue-600 font-medium">Family Members</p>
-                    <p className="text-2xl font-bold text-blue-700">{uniquePatients}</p>
-                  </div>
-                  <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-xl p-4 border border-amber-100">
-                    <p className="text-sm text-amber-600 font-medium">Total Spent</p>
-                    <p className="text-2xl font-bold text-amber-700">{formatCurrency(totalCost)}</p>
-                  </div>
-                  <div className={`rounded-xl p-4 border ${
-                    overdueAppointments > 0
-                      ? 'bg-gradient-to-br from-red-50 to-pink-50 border-red-100'
-                      : upcomingAppointments > 0
-                      ? 'bg-gradient-to-br from-orange-50 to-amber-50 border-orange-100'
-                      : 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-100'
-                  }`}>
-                    <p className={`text-sm font-medium ${
-                      overdueAppointments > 0 ? 'text-red-600' : upcomingAppointments > 0 ? 'text-orange-600' : 'text-green-600'
-                    }`}>
-                      {overdueAppointments > 0 ? 'Overdue' : upcomingAppointments > 0 ? 'Upcoming' : 'Appointments'}
-                    </p>
-                    <p className={`text-2xl font-bold ${
-                      overdueAppointments > 0 ? 'text-red-700' : upcomingAppointments > 0 ? 'text-orange-700' : 'text-green-700'
-                    }`}>
-                      {overdueAppointments > 0 ? overdueAppointments : upcomingAppointments > 0 ? upcomingAppointments : 'All clear'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
               {filteredRecords.length === 0 ? (
                 <div className="text-center py-12">
                   <Smile className="w-16 h-16 mx-auto text-gray-300 mb-4" />
@@ -1061,7 +1058,7 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
                             <h3 className="font-semibold text-gray-900">{record.patientName}</h3>
                             <p className="text-sm text-gray-500">{formatDateUK(record.date)}{record.time && ` ${record.time}`}</p>
                             {isFuture && (
-                              <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs font-medium ${isSoon ? 'bg-orange-100 text-orange-700' : 'bg-teal-100 text-teal-700'}`}>Upcoming</span>
+                              <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs font-medium ${isSoon ? 'bg-orange-100 text-orange-700' : 'bg-teal-100 text-teal-700'}`}>Booked</span>
                             )}
                           </div>
                           <span className={`px-2 py-1 rounded-lg text-xs font-medium ${getTypeColor(record.type)}`}>
@@ -1078,18 +1075,6 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
                           <span className="font-medium text-teal-600">{formatCurrency(record.cost)}</span>
                         </div>
 
-                        {record.nextAppointmentDate && (
-                          <div className="mt-3 pt-3 border-t flex items-center gap-2 text-sm">
-                            <Calendar className="w-4 h-4 text-gray-400" />
-                            <span className="text-gray-600">Next: {formatDateUK(record.nextAppointmentDate)}</span>
-                            {isDueSoon(record.nextAppointmentDate) && (
-                              <span className="px-1.5 py-0.5 bg-orange-100 text-orange-700 rounded text-xs">Soon</span>
-                            )}
-                            {isPastDate(record.nextAppointmentDate) && (
-                              <span className="px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-xs">Overdue</span>
-                            )}
-                          </div>
-                        )}
                       </div>
                     </div>
                     );
@@ -1125,13 +1110,7 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
                               {getTypeLabel(record.type)}
                             </span>
                             {isFuture && (
-                              <span className={`px-2 py-0.5 rounded text-xs font-medium ${isSoon ? 'bg-orange-100 text-orange-700' : 'bg-teal-100 text-teal-700'}`}>Upcoming</span>
-                            )}
-                            {record.nextAppointmentDate && isDueSoon(record.nextAppointmentDate) && (
-                              <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded text-xs font-medium">Follow-up soon</span>
-                            )}
-                            {record.nextAppointmentDate && isPastDate(record.nextAppointmentDate) && (
-                              <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded text-xs font-medium">Follow-up overdue</span>
+                              <span className={`px-2 py-0.5 rounded text-xs font-medium ${isSoon ? 'bg-orange-100 text-orange-700' : 'bg-teal-100 text-teal-700'}`}>Booked</span>
                             )}
                           </div>
                           <div className="flex items-center gap-4 text-sm text-gray-500">
@@ -1232,10 +1211,19 @@ export function DentalManagerSecure({ onClose }: DentalManagerSecureProps) {
             }}
             onPrint={() => handlePrint(expandedRecordData)}
             onViewDocument={viewFile}
-            onMarkComplete={() => {
-              markNextAppointmentComplete(expandedRecordData.id);
-              setExpandedRecord(null);
-            }}
+          />
+        )}
+
+        {planDialog !== undefined && (
+          <PlanDialog
+            plan={planDialog}
+            members={savedPatients}
+            noun="dental plan"
+            accent="teal"
+            category="dental"
+            onViewDocument={viewFile}
+            onSave={savePlan}
+            onClose={() => setPlanDialog(undefined)}
           />
         )}
 

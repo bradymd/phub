@@ -54,6 +54,10 @@ export function CategoriesWithReminders({
     }
   };
 
+  // Health/Dental count booked appointments (any future date), not things "due soon"
+  const getDueSoonLabel = (panelId: string) =>
+    panelId === 'health' || panelId === 'dental' ? 'booked' : 'due soon';
+
   // Check if a panel has active reminders (overdue or due soon)
   const panelHasReminders = (panelId: string) => {
     const r = getRemindersForPanel(panelId);
@@ -157,6 +161,9 @@ export function CategoriesWithReminders({
               onClick={() => handleCategoryClick(category.id)}
               overdue={panelReminders.overdue}
               dueSoon={panelReminders.dueSoon}
+              dueSoonLabel={getDueSoonLabel(category.id)}
+              dueSoonUrgent={panelReminders.dueSoonUrgent ?? true}
+              dueSoonDetail={panelReminders.dueSoonDetail}
               color={category.color}
               isHidden={searchActive && isHidden}
             />
@@ -183,7 +190,7 @@ export function CategoriesWithReminders({
               <div className={`p-2 rounded-lg ${
                 panelReminders.overdue > 0
                   ? 'bg-red-50 text-red-600'
-                  : panelReminders.dueSoon > 0
+                  : panelReminders.dueSoon > 0 && (panelReminders.dueSoonUrgent ?? true)
                   ? 'bg-orange-50 text-orange-600'
                   : 'bg-blue-50 text-blue-600'
               }`}>
@@ -199,8 +206,8 @@ export function CategoriesWithReminders({
                     </span>
                   )}
                   {panelReminders.dueSoon > 0 && (
-                    <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
-                      {panelReminders.dueSoon} due soon
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${(panelReminders.dueSoonUrgent ?? true) ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-600'}`}>
+                      {panelReminders.dueSoon} {getDueSoonLabel(category.id)}{panelReminders.dueSoonDetail && ` · ${panelReminders.dueSoonDetail}`}
                     </span>
                   )}
                 </div>
