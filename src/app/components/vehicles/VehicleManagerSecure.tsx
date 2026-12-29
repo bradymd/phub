@@ -23,6 +23,7 @@ import {
 } from './model';
 import { VehicleDocumentUpload } from './VehicleDocumentUpload';
 import { VehicleSummary } from './VehicleSummary';
+import { DetailCard, DetailField, DetailGrid, DocChips, DueTile } from '../../../components/ui/DetailParts';
 
 interface VehicleManagerSecureProps {
   onClose: () => void;
@@ -1871,23 +1872,27 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
       {/* View Details Modal */}
       {viewingDetails && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
-          <div className="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-3">
-                <div className="p-3 bg-slate-100 text-slate-600 rounded-xl">
-                  <Car className="w-6 h-6" />
+          <div className="bg-slate-50 rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between mb-5">
+              <div className="flex items-center gap-4">
+                {/* UK number plate */}
+                <div className="px-3 py-1.5 bg-[#FFD500] border-2 border-gray-900 rounded-md font-mono text-2xl font-bold tracking-widest text-gray-900 shadow-sm whitespace-nowrap">
+                  {viewingDetails.registration || '—'}
                 </div>
                 <div>
-                  <h3 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-                    {viewingDetails.registration}
-                    {getVehicleStatus(viewingDetails) === 'archived' && (
-                      <span className="px-2 py-1 bg-gray-200 text-gray-600 rounded text-xs font-normal">Archived</span>
-                    )}
-                    {getVehicleStatus(viewingDetails) === 'on_order' && (
-                      <span className="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs font-normal">On Order</span>
-                    )}
+                  <h3 className="text-2xl font-semibold text-gray-900">
+                    {viewingDetails.make} {viewingDetails.model}
                   </h3>
-                  <p className="text-gray-600">{viewingDetails.make} {viewingDetails.model} {viewingDetails.year}</p>
+                  <p className="text-gray-600 flex items-center flex-wrap gap-2 mt-0.5">
+                    {[viewingDetails.year, viewingDetails.color, getFuelLabel(viewingDetails.fuelType)].filter(Boolean).join(' · ')}
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                      getVehicleStatus(viewingDetails) === 'archived' ? 'bg-gray-200 text-gray-700' :
+                      getVehicleStatus(viewingDetails) === 'on_order' ? 'bg-indigo-100 text-indigo-700' :
+                      'bg-emerald-100 text-emerald-700'
+                    }`}>
+                      {getStatusLabel(getVehicleStatus(viewingDetails))}
+                    </span>
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -2001,87 +2006,98 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Due dates: the things you open a car for */}
+            {getVehicleStatus(viewingDetails) !== 'archived' && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                <DueTile label="MOT" date={viewingDetails.motDueDate} icon={FileText} />
+                <DueTile label="Tax" date={viewingDetails.taxDueDate} icon={Calendar} />
+                <DueTile label="Insurance" date={viewingDetails.insuranceRenewalDate} icon={Shield} />
+                <DueTile label="Service" date={getNextServiceDueDate(viewingDetails) || undefined} icon={Wrench} lateStyle="overdue" />
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Left Column */}
               <div className="space-y-4">
-                {/* Basic Info */}
-                <div className="bg-gray-50 rounded-xl p-4">
-                  <h4 className="text-sm font-medium text-gray-700 mb-3">Vehicle Details</h4>
-                  <div className="space-y-2 text-sm">
-                    {viewingDetails.color && <p><span className="text-gray-500">Color:</span> {viewingDetails.color}</p>}
-                    <p><span className="text-gray-500">Status:</span> {getStatusLabel(getVehicleStatus(viewingDetails))}</p>
-                    <p><span className="text-gray-500">Fuel:</span> {getFuelLabel(viewingDetails.fuelType)}</p>
-                    <p><span className="text-gray-500">Ownership:</span> {getOwnershipLabel(viewingDetails.ownership)}</p>
-                    {viewingDetails.currentMileage > 0 && (
-                      <p><span className="text-gray-500">Mileage:</span> {viewingDetails.currentMileage.toLocaleString()} miles</p>
-                    )}
-                  </div>
-                </div>
+                <DetailCard title="Vehicle" icon={Car}>
+                  <DetailGrid>
+                    <DetailField label="Make & model" value={[viewingDetails.make, viewingDetails.model].filter(Boolean).join(' ')} wide />
+                    <DetailField label="Year" value={viewingDetails.year || undefined} />
+                    <DetailField label="Colour" value={viewingDetails.color} />
+                    <DetailField label="Fuel" value={getFuelLabel(viewingDetails.fuelType)} />
+                    <DetailField label="Ownership" value={getOwnershipLabel(viewingDetails.ownership)} />
+                    <DetailField label="Mileage" value={viewingDetails.currentMileage > 0 ? `${viewingDetails.currentMileage.toLocaleString()} miles` : undefined} />
+                    <DetailField label="Status" value={getStatusLabel(getVehicleStatus(viewingDetails))} />
+                  </DetailGrid>
+                </DetailCard>
 
-                {/* Purchase Info */}
                 {(viewingDetails.purchaseDate || viewingDetails.purchasePrice > 0 || viewingDetails.financeDocuments?.length) && (
-                  <div className="bg-gray-50 rounded-xl p-4">
-                    <h4 className="text-sm font-medium text-gray-700 mb-3">Purchase Information</h4>
-                    <div className="space-y-2 text-sm">
-                      {viewingDetails.purchaseDate && <p><span className="text-gray-500">Date:</span> {formatDateUK(viewingDetails.purchaseDate)}</p>}
-                      {viewingDetails.purchasePrice > 0 && <p><span className="text-gray-500">Price:</span> £{viewingDetails.purchasePrice.toLocaleString()}</p>}
-                      {viewingDetails.purchasedFrom && <p><span className="text-gray-500">From:</span> {viewingDetails.purchasedFrom}</p>}
-                      {viewingDetails.monthlyPayment > 0 && <p><span className="text-gray-500">Monthly:</span> £{viewingDetails.monthlyPayment}</p>}
-                      {viewingDetails.financeEndDate && <p><span className="text-gray-500">Finance ends:</span> {formatDateUK(viewingDetails.financeEndDate)}</p>}
-                    </div>
-                    {viewingDetails.financeDocuments && viewingDetails.financeDocuments.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {viewingDetails.financeDocuments.map((doc, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => viewFile(doc)}
-                            className="flex items-center gap-2 px-3 py-2 bg-purple-50/70 text-purple-400 rounded-lg hover:bg-purple-100/80 text-xs"
-                          >
-                            <FileText className="w-3 h-3" />
-                            {doc.filename}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <DetailCard
+                    title="Purchase & finance"
+                    footer={viewingDetails.financeDocuments?.length ? (
+                      <DocChips docs={viewingDetails.financeDocuments} tone="purple" onOpen={i => viewFile(viewingDetails.financeDocuments![i])} />
+                    ) : undefined}
+                  >
+                    <DetailGrid>
+                      <DetailField label="Purchased" value={viewingDetails.purchaseDate ? formatDateUK(viewingDetails.purchaseDate) : undefined} />
+                      <DetailField label="Price" value={viewingDetails.purchasePrice > 0 ? `£${viewingDetails.purchasePrice.toLocaleString()}` : undefined} />
+                      <DetailField label="Bought from" value={viewingDetails.purchasedFrom} wide />
+                      <DetailField label="Monthly payment" value={viewingDetails.monthlyPayment > 0 ? `£${viewingDetails.monthlyPayment}` : undefined} />
+                      <DetailField label="Finance ends" value={viewingDetails.financeEndDate ? formatDateUK(viewingDetails.financeEndDate) : undefined} />
+                    </DetailGrid>
+                  </DetailCard>
+                )}
+              </div>
+
+              {/* Right Column */}
+              <div className="space-y-4">
+                {(viewingDetails.insurer || viewingDetails.insuranceDocuments?.length) && (
+                  <DetailCard
+                    title="Insurance"
+                    icon={Shield}
+                    iconClass="text-blue-600"
+                    footer={viewingDetails.insuranceDocuments?.length ? (
+                      <DocChips docs={viewingDetails.insuranceDocuments} tone="blue" onOpen={i => viewFile(viewingDetails.insuranceDocuments![i])} />
+                    ) : undefined}
+                  >
+                    <DetailGrid>
+                      <DetailField label="Insurer" value={viewingDetails.insurer} />
+                      <DetailField label="Policy number" value={viewingDetails.insurancePolicyNumber} mono />
+                      <DetailField label="Cover" value={
+                        viewingDetails.insuranceType === 'comprehensive' ? 'Comprehensive' :
+                        viewingDetails.insuranceType === 'third_party_fire_theft' ? 'Third Party Fire & Theft' :
+                        viewingDetails.insuranceType === 'third_party' ? 'Third Party Only' : viewingDetails.insuranceType
+                      } />
+                      <DetailField label="Renewal" value={viewingDetails.insuranceRenewalDate ? formatDateUK(viewingDetails.insuranceRenewalDate) : undefined} />
+                      <DetailField label="Insured drivers" value={viewingDetails.insuredDrivers} wide />
+                    </DetailGrid>
+                  </DetailCard>
                 )}
 
-                {/* Key Dates */}
-                <div className="bg-gray-50 rounded-xl p-4">
-                  <h4 className="text-sm font-medium text-gray-700 mb-3">Key Dates</h4>
-                  <div className="space-y-2 text-sm">
-                    {viewingDetails.motDueDate && (
-                      <p className={isPastDate(viewingDetails.motDueDate) ? 'text-red-600 font-medium' : isDueSoon(viewingDetails.motDueDate) ? 'text-orange-600' : ''}>
-                        <span className="text-gray-500">MOT Due:</span> {formatDateUK(viewingDetails.motDueDate)}
-                        {isPastDate(viewingDetails.motDueDate) && ' (EXPIRED)'}
-                      </p>
-                    )}
-                    {viewingDetails.taxDueDate && (
-                      <p className={isPastDate(viewingDetails.taxDueDate) ? 'text-red-600 font-medium' : isDueSoon(viewingDetails.taxDueDate) ? 'text-orange-600' : ''}>
-                        <span className="text-gray-500">Tax Due:</span> {formatDateUK(viewingDetails.taxDueDate)}
-                      </p>
-                    )}
-                    {viewingDetails.insuranceRenewalDate && (
-                      <p className={isPastDate(viewingDetails.insuranceRenewalDate) ? 'text-red-600 font-medium' : isDueSoon(viewingDetails.insuranceRenewalDate) ? 'text-orange-600' : ''}>
-                        <span className="text-gray-500">Insurance:</span> {formatDateUK(viewingDetails.insuranceRenewalDate)}
-                        {isPastDate(viewingDetails.insuranceRenewalDate) && ' (EXPIRED)'}
-                      </p>
-                    )}
-                    {getNextServiceDueDate(viewingDetails) && (
-                      <p className={isPastDate(getNextServiceDueDate(viewingDetails)!) ? 'text-red-600 font-medium' : isDueSoon(getNextServiceDueDate(viewingDetails)!) ? 'text-orange-600' : ''}>
-                        <span className="text-gray-500">Service Due:</span> {formatDateUK(getNextServiceDueDate(viewingDetails)!)}
-                        {isPastDate(getNextServiceDueDate(viewingDetails)!) && ' (OVERDUE)'}
-                      </p>
-                    )}
-                  </div>
-                </div>
+                {(viewingDetails.breakdownProvider || viewingDetails.breakdownContact || viewingDetails.recoveryContact || viewingDetails.breakdownDocuments?.length) && (
+                  <DetailCard
+                    title="Breakdown & recovery"
+                    icon={Phone}
+                    iconClass="text-orange-600"
+                    footer={viewingDetails.breakdownDocuments?.length ? (
+                      <DocChips docs={viewingDetails.breakdownDocuments} tone="orange" onOpen={i => viewFile(viewingDetails.breakdownDocuments![i])} />
+                    ) : undefined}
+                  >
+                    <DetailGrid>
+                      <DetailField label="Provider" value={viewingDetails.breakdownProvider} />
+                      <DetailField label="Membership number" value={viewingDetails.breakdownMembershipNumber} mono />
+                      <DetailField label="Breakdown phone" value={viewingDetails.breakdownContact} />
+                      <DetailField label="Recovery phone" value={viewingDetails.recoveryContact} />
+                    </DetailGrid>
+                  </DetailCard>
+                )}
+              </div>
+            </div>
 
-                {/* MOT History */}
-                {viewingDetails.motHistory && viewingDetails.motHistory.length > 0 && (
-                  <div className="bg-emerald-50 rounded-xl p-4">
-                    <h4 className="text-sm font-medium text-emerald-700 mb-3 flex items-center gap-2">
-                      <FileText className="w-4 h-4" /> MOT History
-                    </h4>
+            {/* MOT History */}
+            {viewingDetails.motHistory && viewingDetails.motHistory.length > 0 && (
+              <div className="mt-4">
+                <DetailCard title="MOT history" icon={FileText} iconClass="text-emerald-600">
                     <div className="space-y-3">
                       {viewingDetails.motHistory.map((mot, index) => (
                         <div key={mot.id} className={`p-3 rounded-lg ${index === 0 ? 'bg-white border-2 border-emerald-200' : 'bg-gray-50 border border-gray-200'}`}>
@@ -2137,93 +2153,17 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
+                </DetailCard>
               </div>
-
-              {/* Right Column */}
-              <div className="space-y-4">
-                {/* Insurance */}
-                {(viewingDetails.insurer || viewingDetails.insuranceDocuments?.length) && (
-                  <div className="bg-blue-50 rounded-xl p-4">
-                    <h4 className="text-sm font-medium text-blue-700 mb-3 flex items-center gap-2">
-                      <Shield className="w-4 h-4" /> Insurance
-                    </h4>
-                    <div className="space-y-2 text-sm">
-                      {viewingDetails.insurer && <p><span className="text-gray-500">Insurer:</span> {viewingDetails.insurer}</p>}
-                      {viewingDetails.insurancePolicyNumber && <p><span className="text-gray-500">Policy:</span> {viewingDetails.insurancePolicyNumber}</p>}
-                      {viewingDetails.insuranceType && (
-                        <p><span className="text-gray-500">Cover:</span> {
-                          viewingDetails.insuranceType === 'comprehensive' ? 'Comprehensive' :
-                          viewingDetails.insuranceType === 'third_party_fire_theft' ? 'Third Party Fire & Theft' :
-                          viewingDetails.insuranceType === 'third_party' ? 'Third Party Only' : viewingDetails.insuranceType
-                        }</p>
-                      )}
-                      {viewingDetails.insuredDrivers && <p><span className="text-gray-500">Insured:</span> {viewingDetails.insuredDrivers}</p>}
-                      {viewingDetails.insuranceRenewalDate && (
-                        <p className={isPastDate(viewingDetails.insuranceRenewalDate) ? 'text-red-600 font-medium' : isDueSoon(viewingDetails.insuranceRenewalDate) ? 'text-orange-600' : ''}>
-                          <span className="text-gray-500">Renewal:</span> {formatDateUK(viewingDetails.insuranceRenewalDate)}
-                          {isPastDate(viewingDetails.insuranceRenewalDate) && ' (EXPIRED)'}
-                          {isDueSoon(viewingDetails.insuranceRenewalDate) && !isPastDate(viewingDetails.insuranceRenewalDate) && ' (Due Soon)'}
-                        </p>
-                      )}
-                    </div>
-                    {viewingDetails.insuranceDocuments && viewingDetails.insuranceDocuments.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {viewingDetails.insuranceDocuments.map((doc, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => viewFile(doc)}
-                            className="flex items-center gap-2 px-3 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 text-xs"
-                          >
-                            <FileText className="w-3 h-3" />
-                            {doc.filename}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Contacts */}
-                {(viewingDetails.breakdownProvider || viewingDetails.breakdownContact || viewingDetails.recoveryContact || viewingDetails.breakdownDocuments?.length) && (
-                  <div className="bg-orange-50 rounded-xl p-4">
-                    <h4 className="text-sm font-medium text-orange-700 mb-3 flex items-center gap-2">
-                      <Phone className="w-4 h-4" /> Breakdown & Recovery
-                    </h4>
-                    <div className="space-y-2 text-sm">
-                      {viewingDetails.breakdownProvider && <p><span className="text-gray-500">Provider:</span> {viewingDetails.breakdownProvider}</p>}
-                      {viewingDetails.breakdownMembershipNumber && <p><span className="text-gray-500">Membership:</span> {viewingDetails.breakdownMembershipNumber}</p>}
-                      {viewingDetails.breakdownContact && <p><span className="text-gray-500">Contact:</span> {viewingDetails.breakdownContact}</p>}
-                      {viewingDetails.recoveryContact && <p><span className="text-gray-500">Recovery:</span> {viewingDetails.recoveryContact}</p>}
-                    </div>
-                    {viewingDetails.breakdownDocuments && viewingDetails.breakdownDocuments.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {viewingDetails.breakdownDocuments.map((doc, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => viewFile(doc)}
-                            className="flex items-center gap-2 px-3 py-2 bg-orange-100 text-orange-700 rounded-lg hover:bg-orange-200 text-xs"
-                          >
-                            <FileText className="w-3 h-3" />
-                            {doc.filename}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-              </div>
-            </div>
+            )}
 
             {/* Service History */}
             {viewingDetails.serviceHistory && viewingDetails.serviceHistory.length > 0 && (
-              <div className="mt-6">
-                <h4 className="text-sm font-medium text-gray-700 mb-3 flex items-center gap-2">
-                  <Wrench className="w-4 h-4" /> Service History
+              <div className="mt-4">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3 flex items-center gap-2">
+                  <Wrench className="w-4 h-4" /> Service history
                 </h4>
-                <div className="border border-gray-200 rounded-lg overflow-hidden overflow-x-auto">
+                <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50">
                       <tr>
@@ -2279,9 +2219,10 @@ export function VehicleManagerSecure({ onClose }: VehicleManagerSecureProps) {
 
             {/* Notes */}
             {viewingDetails.notes && (
-              <div className="mt-6 bg-gray-50 rounded-xl p-4">
-                <h4 className="text-sm font-medium text-gray-700 mb-2">Notes</h4>
-                <p className="text-sm text-gray-600 whitespace-pre-wrap">{viewingDetails.notes}</p>
+              <div className="mt-4">
+                <DetailCard title="Notes">
+                  <p className="text-sm text-gray-800 whitespace-pre-wrap">{viewingDetails.notes}</p>
+                </DetailCard>
               </div>
             )}
 
