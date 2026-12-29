@@ -13,6 +13,7 @@ const { ZipArchive } = require('archiver');
 const yauzl = require('yauzl');
 const { selectBackupsToDelete } = require('./backup-retention.cjs');
 const {
+  clearDecryptedTempDirs,
   assertSelectedPath,
   atomicWriteFile,
   rememberSelectedPath,
@@ -206,6 +207,9 @@ ipcMain.handle('app:getLocale', async () => {
 
 // App lifecycle
 app.whenReady().then(() => {
+  // Remove decrypted copies left from documents opened externally last session
+  // (or from a crash, when will-quit never ran).
+  clearDecryptedTempDirs(hubDir);
   createWindow();
 
   // Create custom menu with Help items
@@ -308,6 +312,11 @@ app.whenReady().then(() => {
 
   const menu = Menu.buildFromTemplate(template);
   Menu.setApplicationMenu(menu);
+});
+
+// Don't leave decrypted document copies on disk after the app closes.
+app.on('will-quit', () => {
+  clearDecryptedTempDirs(hubDir);
 });
 
 app.on('window-all-closed', () => {

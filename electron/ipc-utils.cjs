@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs').promises;
+const fsSync = require('fs');
 
 /**
  * Join a renderer-supplied relative path onto a trusted base directory and
@@ -47,7 +48,23 @@ function assertSelectedPath(filePath, grantSet) {
   return resolved;
 }
 
+/**
+ * Delete decrypted copies of documents opened in external apps.
+ * `temp` holds them today; `.temp` is where older versions put them.
+ * Synchronous so it can run from the will-quit handler. Never throws.
+ */
+function clearDecryptedTempDirs(hubDir) {
+  for (const name of ['temp', '.temp']) {
+    try {
+      fsSync.rmSync(path.join(hubDir, name), { recursive: true, force: true });
+    } catch (err) {
+      console.error(`Failed to clear ${name} directory:`, err);
+    }
+  }
+}
+
 module.exports = {
+  clearDecryptedTempDirs,
   assertSelectedPath,
   atomicWriteFile,
   rememberSelectedPath,

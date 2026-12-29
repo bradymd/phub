@@ -1,8 +1,9 @@
-import { mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  clearDecryptedTempDirs,
   assertSelectedPath,
   atomicWriteFile,
   rememberSelectedPath,
@@ -52,5 +53,23 @@ describe('Electron IPC utilities', () => {
     await atomicWriteFile(target, original);
 
     await expect(readFile(target)).resolves.toEqual(original);
+  });
+
+  it('clears decrypted temp copies but leaves encrypted data alone', async () => {
+    const hub = await mkdtemp(path.join(tmpdir(), 'personal-hub-temp-'));
+    for (const dir of ['temp', '.temp', 'data', 'documents/medical']) {
+      await mkdir(path.join(hub, dir), { recursive: true });
+    }
+    await writeFile(path.join(hub, 'temp', 'Hire Agreement.pdf'), 'plain');
+    await writeFile(path.join(hub, '.temp', 'driving.pdf'), 'plain');
+    await writeFile(path.join(hub, 'data', 'medical_history.encrypted.json'), 'enc');
+    await writeFile(path.join(hub, 'documents/medical', 'doc_1.pdf.encrypted'), 'enc');
+
+    clearDecryptedTempDirs(hub);
+    clearDecryptedTempDirs(hub); // safe when already gone
+
+    expect((await readdir(hub)).sort()).toEqual(['data', 'documents']);
+    expect(await readdir(path.join(hub, 'data'))).toEqual(['medical_history.encrypted.json']);
+    expect(await readdir(path.join(hub, 'documents/medical'))).toEqual(['doc_1.pdf.encrypted']);
   });
 });
